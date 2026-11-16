@@ -160,7 +160,7 @@ func (h HelpBrowser) Overlay(r Renderer, w, height int) Overlay {
 		categories = append(categories, r.renderHelpCategory(sections[i].Name, i == cat, !h.Right, left))
 	}
 	for len(categories) < rows {
-		categories = append(categories, r.Styles.DetailBody.Width(left).Render(""))
+		categories = append(categories, r.renderHelpCategory("", false, false, left))
 	}
 	content := []string{}
 	if len(sections) == 0 {
