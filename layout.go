@@ -285,33 +285,29 @@ func (r Renderer) renderSidebarOnly(panes [3]Pane, width, height int, sidebarRat
 }
 
 func (r Renderer) renderTabbed(panes [3]Pane, width, height int) string {
-	activeIdx := 0
-	for i, p := range panes {
-		if p.Focused {
-			activeIdx = i
-			break
-		}
-	}
-	// Only panes that exist get a tab. Drawing all three unconditionally gave
-	// a layout with two panes a third, empty tab - a header for a pane that
-	// was never filled in.
-	present := 0
+	// Only slots that were filled in get a tab, wherever they sit: a layout
+	// using the first and third has two tabs, and neither is blank.
+	present := make([]Pane, 0, len(panes))
 	for _, pane := range panes {
 		if pane.Title != "" || pane.Content != "" {
-			present++
+			present = append(present, pane)
 		}
 	}
-	if present == 0 {
-		present = 1
+	if len(present) == 0 {
+		present = panes[:1]
 	}
-	tabWidth := width / present
-	headers := make([]string, 0, present)
-	for i, pane := range panes {
-		if i >= present {
+	active := present[0]
+	for _, pane := range panes {
+		if pane.Focused {
+			active = pane
 			break
 		}
-		if i == present-1 {
-			headers = append(headers, r.renderHeader(pane, max(1, width-tabWidth*(present-1))))
+	}
+	tabWidth := width / len(present)
+	headers := make([]string, 0, len(present))
+	for i, pane := range present {
+		if i == len(present)-1 {
+			headers = append(headers, r.renderHeader(pane, max(1, width-tabWidth*i)))
 			continue
 		}
 		headers = append(headers, r.renderHeader(pane, tabWidth))
@@ -322,8 +318,8 @@ func (r Renderer) renderTabbed(panes [3]Pane, width, height int) string {
 	if contentHeight == 0 {
 		return tabBar
 	}
-	bodyContent := r.Styles.DetailBody.Width(width).Render(panes[activeIdx].Content)
-	bodyContent = applyScrollOffset(bodyContent, panes[activeIdx].ScrollOffset)
+	bodyContent := r.Styles.DetailBody.Width(width).Render(active.Content)
+	bodyContent = applyScrollOffset(bodyContent, active.ScrollOffset)
 	body := clampView(bodyContent, width, contentHeight, r.Styles.Theme.Bg)
 	return lipgloss.JoinVertical(lipgloss.Left, tabBar, body)
 }
