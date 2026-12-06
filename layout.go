@@ -34,6 +34,10 @@ type Pane struct {
 	Focused      bool
 	Accent       lipgloss.Color
 	ScrollOffset int // lines to skip from the top of Content; renderer silently clamps to a valid range
+	// HideHeader omits the header row of a framed pane, and the pane's content
+	// takes the row. The Tabbed layout keeps its tab bar, since that is how a
+	// single visible pane is told from the others.
+	HideHeader bool
 }
 
 // StatusBar supplies optional left- and right-aligned footer text.
@@ -369,13 +373,18 @@ func (r Renderer) renderPane(pane Pane, width, height int) string {
 	innerHeight = max(1, innerHeight)
 
 	contentHeight := max(0, innerHeight-1)
-	header := r.renderHeader(pane, innerWidth)
+	if pane.HideHeader {
+		contentHeight = innerHeight
+	}
 	bodyContent := StyleOver(r.Styles.DetailBody.Width(innerWidth), pane.Content)
 	bodyContent = applyScrollOffset(bodyContent, pane.ScrollOffset)
 	body := clampView(bodyContent, innerWidth, contentHeight, r.Styles.Theme.Bg)
-	content := header
-	if contentHeight > 0 {
-		content += "\n" + body
+	content := body
+	if !pane.HideHeader {
+		content = r.renderHeader(pane, innerWidth)
+		if contentHeight > 0 {
+			content += "\n" + body
+		}
 	}
 
 	return r.Styles.PaneFrame(pane.Focused, pane.Accent).
