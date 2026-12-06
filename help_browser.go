@@ -18,19 +18,27 @@ type HelpSection struct {
 
 // HelpBrowser implements TideMail's category/content help navigation. The host
 // supplies content and theme and owns opening, closing and global exit keys.
+//
+// Scrolling is bounded by the size Overlay was last drawn at. Width and Height
+// are only consulted before the first draw.
 type HelpBrowser struct {
 	Width, Height    int
 	Sections         []HelpSection
 	Category, Scroll int
 	Right, Searching bool
 	Input            textinput.Model
+	// drawn is shared by copies of the browser, so that Overlay, which a View
+	// calls on a value, can tell the next Update what size it drew at.
+	drawn *helpSize
 }
+
+type helpSize struct{ width, height int }
 
 func NewHelpBrowser(sections []HelpSection) HelpBrowser {
 	in := textinput.New()
 	in.Prompt = "/ "
 	in.CharLimit = 200
-	return HelpBrowser{Sections: sections, Input: in}
+	return HelpBrowser{Sections: sections, Input: in, drawn: &helpSize{}}
 }
 func (h HelpBrowser) Filtered() []HelpSection {
 	q := strings.ToLower(strings.TrimSpace(h.Input.Value()))
@@ -83,6 +91,9 @@ func (h HelpBrowser) Update(msg tea.Msg) (HelpBrowser, tea.Cmd, bool) {
 		}
 		return h, nil, false
 	}
+	// A window that has grown since the last key can leave Scroll past the end,
+	// where scrolling up would appear to do nothing.
+	h.Scroll = min(h.Scroll, h.scrollLimit())
 	switch k.String() {
 	case "/":
 		h.Searching = true
@@ -151,6 +162,9 @@ func HelpGeometry(w, h int) (width, left, right, height int) {
 	return
 }
 func (h HelpBrowser) Overlay(r Renderer, w, height int) Overlay {
+	if h.drawn != nil {
+		*h.drawn = helpSize{w, height}
+	}
 	width, left, right, rows := HelpGeometry(w, height)
 	sections := h.Filtered()
 	cat := min(max(0, h.Category), max(0, len(sections)-1))
@@ -203,6 +217,9 @@ func (h HelpBrowser) Overlay(r Renderer, w, height int) Overlay {
 
 func (h HelpBrowser) scrollLimit() int {
 	w, ht := h.Width, h.Height
+	if h.drawn != nil && h.drawn.height > 0 {
+		w, ht = h.drawn.width, h.drawn.height
+	}
 	if w == 0 {
 		w = 120
 	}
