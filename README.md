@@ -278,6 +278,17 @@ layout.Modal = &overlay
 Use `RenderSoftRow` for command palettes and picker rows, and
 `RenderSoftHints` for quiet lowercase footer hints.
 
+## Untrusted content
+
+Pane content often comes from other people: mail, feeds, messages. Rendered
+output keeps text, colours and styles (SGR), OSC 8 hyperlinks, and the inline
+kitty graphics `RenderImage` emits. Every other escape sequence and control
+character is removed, so content cannot move the cursor, clear the screen or
+write to the clipboard. Tabs become four spaces.
+
+An application that sends its own escape sequences (other image protocols,
+OSC 52) must write them outside the string it hands to `tideui`.
+
 ## Terminal background
 
 `tideui` never writes to the terminal itself. To paint the terminal background

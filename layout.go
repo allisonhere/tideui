@@ -538,7 +538,7 @@ func clampView(view string, width, height int, background lipgloss.Color) string
 		lines = lines[:height]
 	}
 	for i, line := range lines {
-		line = ansi.Truncate(line, width, "")
+		line = ansi.Truncate(sanitizeLine(line), width, "")
 		line = ContinuousBackground(line, background)
 		padding := width - lipgloss.Width(line)
 		if padding > 0 {
