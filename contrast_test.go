@@ -6,6 +6,12 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// The floors package theme holds accents and borders to.
+const (
+	contrastAccent = 3.0
+	contrastChrome = 1.3
+)
+
 // A palette taken from a desktop theme can be anything at all; correction has
 // to make it readable without discarding its identity.
 func TestCorrectThemeContrastMeetsFloors(t *testing.T) {

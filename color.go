@@ -1,14 +1,13 @@
 package tideui
 
 import (
-	"fmt"
-	"math"
-	"strconv"
-	"strings"
-
+	"github.com/allisonhere/tideui/theme"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
+
+// contrastText is the floor for body text against its own background.
+const contrastText = 4.5
 
 // paneFocusMinContrast is the contrast floor for the focused-pane border —
 // deliberately higher than the general 4.5 text-readability bar so the focus
@@ -42,80 +41,22 @@ func workspaceFocusColor(accent, bg lipgloss.Color) lipgloss.Color {
 // shadow reads as a shadow instead of an invisible near-match.
 const shadowBgMinContrast = 1.6
 
-func hexToRGB(c lipgloss.Color) (r, g, b float64, ok bool) {
-	s := strings.TrimPrefix(string(c), "#")
-	if len(s) != 6 {
-		return
-	}
-	ri, e1 := strconv.ParseUint(s[0:2], 16, 8)
-	gi, e2 := strconv.ParseUint(s[2:4], 16, 8)
-	bi, e3 := strconv.ParseUint(s[4:6], 16, 8)
-	if e1 != nil || e2 != nil || e3 != nil {
-		return
-	}
-	return float64(ri) / 255, float64(gi) / 255, float64(bi) / 255, true
-}
+func hexToRGB(c lipgloss.Color) (r, g, b float64, ok bool) { return theme.RGB(theme.Color(c)) }
 
-func srgbLinearize(v float64) float64 {
-	if v <= 0.04045 {
-		return v / 12.92
-	}
-	return math.Pow((v+0.055)/1.055, 2.4)
-}
+func luminance(c lipgloss.Color) float64 { return theme.Luminance(theme.Color(c)) }
 
-func luminance(c lipgloss.Color) float64 {
-	r, g, b, ok := hexToRGB(c)
-	if !ok {
-		return 0
-	}
-	return 0.2126*srgbLinearize(r) + 0.7152*srgbLinearize(g) + 0.0722*srgbLinearize(b)
-}
-
-func isDark(c lipgloss.Color) bool { return luminance(c) < 0.179 }
+func isDark(c lipgloss.Color) bool { return theme.IsDark(theme.Color(c)) }
 
 func contrastFg(bg lipgloss.Color) lipgloss.Color {
-	if isDark(bg) {
-		return lipgloss.Color("#ffffff")
-	}
-	return lipgloss.Color("#000000")
+	return lipgloss.Color(theme.ContrastText(theme.Color(bg)))
 }
 
 func contrastRatio(a, b lipgloss.Color) float64 {
-	la, lb := luminance(a), luminance(b)
-	if la < lb {
-		la, lb = lb, la
-	}
-	return (la + 0.05) / (lb + 0.05)
+	return theme.ContrastRatio(theme.Color(a), theme.Color(b))
 }
 
 func readableText(preferred, bg lipgloss.Color, minimum float64) lipgloss.Color {
-	if preferred != "" && contrastRatio(preferred, bg) >= minimum {
-		return preferred
-	}
-	return contrastFg(bg)
-}
-
-// Legible returns c unchanged when it already reaches minimum contrast against
-// bg, and otherwise moves its lightness (keeping hue and saturation) away from
-// bg just far enough to reach it. Palettes copied from editor themes often use
-// accent colors that are fine for syntax but under 4.5:1 as text; this keeps
-// their identity while making text roles readable.
-func Legible(c, bg lipgloss.Color, minimum float64) lipgloss.Color {
-	if c == "" || contrastRatio(c, bg) >= minimum {
-		return c
-	}
-	step := 0.02
-	if !isDark(bg) {
-		step = -step
-	}
-	cur := c
-	for range 50 {
-		cur = adjustLightness(cur, step)
-		if contrastRatio(cur, bg) >= minimum {
-			return cur
-		}
-	}
-	return contrastFg(bg)
+	return lipgloss.Color(theme.ReadableText(theme.Color(preferred), theme.Color(bg), minimum))
 }
 
 func modalSurface(t Theme) lipgloss.Color {
@@ -152,24 +93,7 @@ func focusLineBg(t Theme) lipgloss.Color {
 // lightness bump on an already-light or already-dark background can land well
 // under 2:1).
 func selectionBgForRatio(bg lipgloss.Color, minRatio float64) lipgloss.Color {
-	const step = 0.03
-	const maxSteps = 30
-	dir := step
-	if !isDark(bg) {
-		dir = -step
-	}
-	cur := bg
-	for range maxSteps {
-		next := adjustLightness(cur, dir)
-		if next == cur {
-			break
-		}
-		cur = next
-		if contrastRatio(cur, bg) >= minRatio {
-			return cur
-		}
-	}
-	return cur
+	return lipgloss.Color(theme.SurfaceForRatio(theme.Color(bg), minRatio))
 }
 
 // shadowColor darkens bg until it clears shadowBgMinContrast against bg
@@ -226,85 +150,9 @@ func clamp01(v float64) float64 {
 }
 
 func mutedText(text, bg lipgloss.Color) lipgloss.Color {
-	delta := -0.20
-	if !isDark(bg) {
-		delta = 0.20
-	}
-	candidate := adjustLightness(text, delta)
-	if contrastRatio(candidate, bg) >= 3 {
-		return candidate
-	}
-	return adjustLightness(text, delta*0.6)
-}
-
-func rgbToHSL(r, g, b float64) (h, s, l float64) {
-	hi := math.Max(r, math.Max(g, b))
-	lo := math.Min(r, math.Min(g, b))
-	l = (hi + lo) / 2
-	if hi == lo {
-		return 0, 0, l
-	}
-	d := hi - lo
-	if l > 0.5 {
-		s = d / (2 - hi - lo)
-	} else {
-		s = d / (hi + lo)
-	}
-	switch hi {
-	case r:
-		h = (g - b) / d
-		if g < b {
-			h += 6
-		}
-	case g:
-		h = (b-r)/d + 2
-	case b:
-		h = (r-g)/d + 4
-	}
-	return h / 6, s, l
-}
-
-func hue2rgb(p, q, t float64) float64 {
-	if t < 0 {
-		t++
-	}
-	if t > 1 {
-		t--
-	}
-	switch {
-	case t < 1.0/6:
-		return p + (q-p)*6*t
-	case t < 0.5:
-		return q
-	case t < 2.0/3:
-		return p + (q-p)*(2.0/3-t)*6
-	default:
-		return p
-	}
-}
-
-func hslToRGB(h, s, l float64) (r, g, b float64) {
-	if s == 0 {
-		return l, l, l
-	}
-	var q float64
-	if l < 0.5 {
-		q = l * (1 + s)
-	} else {
-		q = l + s - l*s
-	}
-	p := 2*l - q
-	return hue2rgb(p, q, h+1.0/3), hue2rgb(p, q, h), hue2rgb(p, q, h-1.0/3)
+	return lipgloss.Color(theme.MutedText(theme.Color(text), theme.Color(bg)))
 }
 
 func adjustLightness(c lipgloss.Color, delta float64) lipgloss.Color {
-	r, g, b, ok := hexToRGB(c)
-	if !ok {
-		return c
-	}
-	h, s, l := rgbToHSL(r, g, b)
-	l = math.Max(0, math.Min(1, l+delta))
-	nr, ng, nb := hslToRGB(h, s, l)
-	return lipgloss.Color(fmt.Sprintf("#%02x%02x%02x",
-		uint8(math.Round(nr*255)), uint8(math.Round(ng*255)), uint8(math.Round(nb*255))))
+	return lipgloss.Color(theme.AdjustLightness(theme.Color(c), delta))
 }

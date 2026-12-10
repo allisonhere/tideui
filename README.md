@@ -27,7 +27,7 @@ go get github.com/allisonhere/tideui
 ## Features
 
 - **Five layout modes** — `StackedRight`, `ThreeColumn`, `SidebarOnly`, `Tabbed`, and `Floating`, each with tunable ratios.
-- **Nineteen built-in palettes** (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
+- **51 built-in palettes** (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
 - **Themed chrome** — pane headers, status bars, centered modal overlays, and a ready-made theme picker.
 - **Soft modal panels** — Tide-family modal chrome with embedded border titles, quiet hint footers, and rail-focused rows.
 - **Full-border pane focus** — every pane renders a 4-sided border colored by focus state, contrast-boosted to a 7:1 floor (square or round corners) so the focused pane is never hard to spot.
@@ -115,7 +115,7 @@ for _, t := range tideui.BuiltinThemes { /* ... */ }
 Pine, Gruvbox, Solarized, Nightfox, Kanagawa, Ayu, GitHub, Nord, Dracula, One
 Dark Pro and more), grouped so that variants of a family are adjacent. The
 palettes are copied from each upstream project's source, with their licenses,
-and are defined in `themes_collection.go`. `Theme.Family` and `Theme.Variant`
+and are defined in `theme/collection.go`. `Theme.Family` and `Theme.Variant`
 label them for pickers, and `Theme.Label()` joins the two.
 
 Besides the twelve core colors, a theme can carry optional `Success`,
@@ -133,6 +133,25 @@ theme = tideui.ThemeOverrides{
     Accent: "#f5c2e7",
 }.Apply(tideui.CatppuccinMocha)
 ```
+
+### Themes without Bubble Tea or Lip Gloss v1
+
+The palettes and contrast helpers live in `tideui/theme`, which imports only the
+standard library. Its colors are plain `"#rrggbb"` strings, so an application on
+Bubble Tea v2, or on neither library, can share the same themes:
+
+```go
+import (
+    "charm.land/lipgloss/v2"
+    "github.com/allisonhere/tideui/theme"
+)
+
+t, _ := theme.ByName("nord")
+bg := lipgloss.Color(string(t.Bg))
+```
+
+`tideui` wraps that package, so add or change a palette in `theme/collection.go`.
+A new palette also needs an entry in `theme.Builtin`.
 
 `Theme.UsesASCII()` reports VT52 mode (ASCII-only glyphs) so callers can adapt.
 `StyleOptions{Density: tideui.Comfortable}` adds spacing; `Compact` removes it.

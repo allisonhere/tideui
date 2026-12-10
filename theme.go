@@ -1,12 +1,15 @@
 package tideui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"github.com/allisonhere/tideui/theme"
+	"github.com/charmbracelet/lipgloss"
+)
 
 const (
 	// ThemeNameVT52 identifies the ASCII-style amber terminal theme.
-	ThemeNameVT52 = "vt52"
+	ThemeNameVT52 = theme.NameVT52
 	// ThemeNameVT100 identifies the green phosphor terminal theme.
-	ThemeNameVT100 = "vt100"
+	ThemeNameVT100 = theme.NameVT100
 )
 
 // Theme contains the semantic colors used by the shell and its components.
@@ -82,55 +85,92 @@ func (t Theme) Label() string {
 // IsLight reports whether the theme has a light background.
 func (t Theme) IsLight() bool { return !isDark(t.Bg) }
 
-func firstColor(c, fallback lipgloss.Color) lipgloss.Color {
-	if c != "" {
-		return c
+// palette is t without its Lip Gloss types, for the maths in package theme.
+func (t Theme) palette() theme.Theme {
+	return theme.Theme{
+		Name: t.Name, Family: t.Family, Variant: t.Variant,
+		Bg:            theme.Color(t.Bg),
+		Fg:            theme.Color(t.Fg),
+		Border:        theme.Color(t.Border),
+		BorderFocus:   theme.Color(t.BorderFocus),
+		Selected:      theme.Color(t.Selected),
+		Unread:        theme.Color(t.Unread),
+		Dimmed:        theme.Color(t.Dimmed),
+		StatusBar:     theme.Color(t.StatusBar),
+		StatusFg:      theme.Color(t.StatusFg),
+		Error:         theme.Color(t.Error),
+		Overlay:       theme.Color(t.Overlay),
+		OverlayBorder: theme.Color(t.OverlayBorder),
+		Success:       theme.Color(t.Success),
+		Warning:       theme.Color(t.Warning),
+		Link:          theme.Color(t.Link),
+		Quote:         theme.Color(t.Quote),
+		Match:         theme.Color(t.Match),
+		Tag:           theme.Color(t.Tag),
+		Cursor:        theme.Color(t.Cursor),
 	}
-	return fallback
 }
 
-// textRole resolves an optional role color to text that is readable on the
-// theme background: the palette's own color, lightness-adjusted by Legible when
-// it falls under minimum contrast.
-func (t Theme) textRole(c, fallback lipgloss.Color, minimum float64) lipgloss.Color {
-	return Legible(firstColor(c, fallback), t.Bg, minimum)
+func fromPalette(p theme.Theme) Theme {
+	return Theme{
+		Name: p.Name, Family: p.Family, Variant: p.Variant,
+		Bg:            lipgloss.Color(p.Bg),
+		Fg:            lipgloss.Color(p.Fg),
+		Border:        lipgloss.Color(p.Border),
+		BorderFocus:   lipgloss.Color(p.BorderFocus),
+		Selected:      lipgloss.Color(p.Selected),
+		Unread:        lipgloss.Color(p.Unread),
+		Dimmed:        lipgloss.Color(p.Dimmed),
+		StatusBar:     lipgloss.Color(p.StatusBar),
+		StatusFg:      lipgloss.Color(p.StatusFg),
+		Error:         lipgloss.Color(p.Error),
+		Overlay:       lipgloss.Color(p.Overlay),
+		OverlayBorder: lipgloss.Color(p.OverlayBorder),
+		Success:       lipgloss.Color(p.Success),
+		Warning:       lipgloss.Color(p.Warning),
+		Link:          lipgloss.Color(p.Link),
+		Quote:         lipgloss.Color(p.Quote),
+		Match:         lipgloss.Color(p.Match),
+		Tag:           lipgloss.Color(p.Tag),
+		Cursor:        lipgloss.Color(p.Cursor),
+	}
 }
 
 // SuccessColor is Success (Unread when unset), readable on Bg at 4.5:1.
-func (t Theme) SuccessColor() lipgloss.Color { return t.textRole(t.Success, t.Unread, 4.5) }
+func (t Theme) SuccessColor() lipgloss.Color { return lipgloss.Color(t.palette().SuccessColor()) }
 
 // WarningColor is Warning (Error when unset), readable on Bg at 4.5:1.
-func (t Theme) WarningColor() lipgloss.Color { return t.textRole(t.Warning, t.Error, 4.5) }
+func (t Theme) WarningColor() lipgloss.Color { return lipgloss.Color(t.palette().WarningColor()) }
 
 // ErrorColor is Error readable on Bg at 4.5:1.
-func (t Theme) ErrorColor() lipgloss.Color { return t.textRole(t.Error, t.Fg, 4.5) }
+func (t Theme) ErrorColor() lipgloss.Color { return lipgloss.Color(t.palette().ErrorColor()) }
 
 // LinkColor is Link (BorderFocus when unset), readable on Bg at 4.5:1.
-func (t Theme) LinkColor() lipgloss.Color { return t.textRole(t.Link, t.BorderFocus, 4.5) }
+func (t Theme) LinkColor() lipgloss.Color { return lipgloss.Color(t.palette().LinkColor()) }
 
 // QuoteColor is Quote (Dimmed when unset), readable on Bg at 4.5:1.
-func (t Theme) QuoteColor() lipgloss.Color { return t.textRole(t.Quote, t.Dimmed, 4.5) }
+func (t Theme) QuoteColor() lipgloss.Color { return lipgloss.Color(t.palette().QuoteColor()) }
 
 // TagColor is Tag (BorderFocus when unset), readable on Bg at 4.5:1.
-func (t Theme) TagColor() lipgloss.Color { return t.textRole(t.Tag, t.BorderFocus, 4.5) }
+func (t Theme) TagColor() lipgloss.Color { return lipgloss.Color(t.palette().TagColor()) }
 
 // UnreadColor is Unread readable on Bg at 4.5:1.
-func (t Theme) UnreadColor() lipgloss.Color { return t.textRole(t.Unread, t.Fg, 4.5) }
+func (t Theme) UnreadColor() lipgloss.Color { return lipgloss.Color(t.palette().UnreadColor()) }
 
 // MatchColor is Match (BorderFocus when unset), visible on Bg at 3:1.
-func (t Theme) MatchColor() lipgloss.Color { return t.textRole(t.Match, t.BorderFocus, 3) }
+func (t Theme) MatchColor() lipgloss.Color { return lipgloss.Color(t.palette().MatchColor()) }
 
 // CursorColor is Cursor (Fg when unset), visible on Bg at 3:1.
-func (t Theme) CursorColor() lipgloss.Color { return t.textRole(t.Cursor, t.Fg, 3) }
+func (t Theme) CursorColor() lipgloss.Color { return lipgloss.Color(t.palette().CursorColor()) }
 
 // UsesASCII reports whether this theme uses plain terminal presentation.
 func (t Theme) UsesASCII() bool { return t.Name == ThemeNameVT52 }
 
 // ThemeByName returns a built-in theme by name, falling back to Catppuccin Mocha.
 func ThemeByName(name string) (Theme, bool) {
-	for _, theme := range BuiltinThemes {
-		if theme.Name == name {
-			return theme, true
+	for _, t := range BuiltinThemes {
+		if t.Name == name {
+			return t, true
 		}
 	}
 	return BuiltinThemes[0], false
