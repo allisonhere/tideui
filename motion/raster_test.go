@@ -31,3 +31,16 @@ func TestRasterAreaGlowDigits(t *testing.T) {
 	r.Trail(11,7,3,ink)
 	if r.Pixel(11,7)!=ink||r.Pixel(10,7)==bg {t.Fatal("trail")}
 }
+
+func TestFractionalEdgeAndDither(t *testing.T) {
+	bg:=color.NRGBA{A:255}
+	ink:=color.NRGBA{R:100,G:150,B:200,A:255}
+	r:=NewRaster(3,4,bg)
+	r.Area([]float64{.65,.4,.25},ink,.5)
+	if len(r.edges)!=3 {t.Fatal("missing fractional edges")}
+	for _,e:=range r.edges {if e.eighths<1||e.eighths>8 {t.Fatal(e)}}
+	r.Dither=true
+	for _,line:=range r.Lines(true) {if utf8.RuneCountInString(line)!=3 {t.Fatal("width")}}
+	r.Clear()
+	if len(r.edges)!=0 {t.Fatal("stale edges")}
+}

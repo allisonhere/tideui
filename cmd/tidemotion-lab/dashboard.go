@@ -131,15 +131,21 @@ func (m *model) dashboardView(theme tideui.Theme) string {
 		cw:=w/4
 		if i==3 {cw+=w%4}
 		c:=motion.NewRaster(cw-1,3,panel)
+		c.Dither=true
 		value:=metricText(i,d.shown[i].Value)
-		end:=c.Digits(1,0,value,fg)
+		label:=names[i]
+		end:=0
+		if cw>=32 && !ascii {end=c.Digits(1,0,value,fg)} else {
+			short:=[4]string{"Req","Cache","p99","Err"}
+			label=short[i]+" "+value
+		}
 		if end<c.Width()-3 {
 			n:=c.Width()-end
 			sub:=motion.NewRaster(n,3,panel)
 			sub.Area(d.series(i,n),palette[i],.55)
 			for y:=0;y<sub.Height();y++ {for x:=0;x<n;x++ {c.Dot(end+x,y,sub.Pixel(x,y),1)}}
 		}
-		cards[i]=append([]string{ink(palette[i]).Render(fit(names[i],cw-1))},c.Lines(ascii)...)
+		cards[i]=append([]string{ink(palette[i]).Render(fit(label,cw-1))},c.Lines(ascii)...)
 		for row:=range cards[i] {cards[i][row]+=" "}
 	}
 	for row:=0;row<4;row++ {lines=append(lines,cards[0][row]+cards[1][row]+cards[2][row]+cards[3][row])}
@@ -156,6 +162,7 @@ func (m *model) dashboardView(theme tideui.Theme) string {
 	lines=append(lines,title.Render(fit("EDGE REQUESTS   /   blue: total   teal: cache",w)))
 	// Continuous sample interpolation scrolls the plot; markers use half pixels.
 	chart:=motion.NewRaster(w,plotRows(h),panel)
+	chart.Dither=true
 	for y:=2;y<chart.Height();y+=max(2,chart.Height()/4) {chart.Fill(0,y,w,1,grid,1)}
 	a,b:=d.series(0,w),d.series(1,w)
 	chart.Area(a,palette[0],.48)
@@ -201,7 +208,9 @@ func (m *model) dashboardView(theme tideui.Theme) string {
 	for i,name:=range []string{"storefront","search","docs"} {
 		p:=math.Mod(d.elapsed*.06+float64(i)*.38,1.25)
 		if p>=1 {
-			lines=append(lines,ink(green).Render(fit("● Ready",12))+title.Render(fit(name,w-12)))
+			status,c:="● Ready",green
+			if i==2 && int(d.elapsed/21)%2==1 {status,c="× Failed",palette[3]}
+			lines=append(lines,ink(c).Render(fit(status,12))+title.Render(fit(name,w-12)))
 			continue
 		}
 		pulse:=.45+.55*(.5+.5*math.Sin(d.elapsed*4))
@@ -209,7 +218,9 @@ func (m *model) dashboardView(theme tideui.Theme) string {
 		barw:=max(1,w-32)
 		r:=motion.NewRaster(barw,1,panel)
 		r.Bar(0,1,barw,p,grid,palette[2])
-		lines=append(lines,ink(c).Render(fit("● Building",12))+title.Render(fit(name,12))+r.Lines(ascii)[0]+muted.Render(fit(fmt.Sprintf(" %3.0f%%",p*100),8)))
+		status:="● Building"
+		if p<.08 {status="○ Queued"}
+		lines=append(lines,ink(c).Render(fit(status,12))+title.Render(fit(name,12))+r.Lines(ascii)[0]+muted.Render(fit(fmt.Sprintf(" %3.0f%%",p*100),8)))
 	}
 	// On small heights reserve the footer rather than overrun the terminal.
 	footer:=muted.Render(fit("1–4 scenes  ←/→ inspect  Enter latest  space pause  r motion  t theme  q quit",w))

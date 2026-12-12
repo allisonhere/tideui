@@ -16,17 +16,21 @@ type Raster struct {
 	cols, rows int
 	pixels []color.NRGBA
 	background color.NRGBA
+	edges map[int]fractionalEdge
+	Dither bool
 }
+
+type fractionalEdge struct { above, ink color.NRGBA; eighths int }
 func NewRaster(cols, rows int, background color.NRGBA) *Raster {
 	if cols<1 || rows<1 || cols>1000 || rows>500 { return &Raster{} }
 	background.A=255
-	r:=&Raster{cols:cols, rows:rows, pixels:make([]color.NRGBA,cols*rows*2),background:background}
+	r:=&Raster{cols:cols, rows:rows, pixels:make([]color.NRGBA,cols*rows*2),background:background,edges:make(map[int]fractionalEdge)}
 	r.Clear()
 	return r
 }
 func (r *Raster) Width() int {return r.cols}
 func (r *Raster) Height() int {return r.rows*2}
-func (r *Raster) Clear() {for i:=range r.pixels {r.pixels[i]=r.background}}
+func (r *Raster) Clear() {for i:=range r.pixels {r.pixels[i]=r.background};clear(r.edges)}
 func (r *Raster) Pixel(x,y int) color.NRGBA {
 	if x<0 || y<0 || x>=r.Width() || y>=r.Height() {return r.background}
 	return r.pixels[y*r.cols+x]
@@ -37,6 +41,7 @@ func (r *Raster) Dot(x,y int, ink color.NRGBA, alpha float64) {
 	p:=unit(alpha)*float64(ink.A)/255
 	ink.A=255
 	i:=y*r.cols+x
+	delete(r.edges,(y/2)*r.cols+x)
 	r.pixels[i]=Blend(r.pixels[i],ink,p)
 }
 // Fill clips a half-open pixel rectangle.
@@ -56,6 +61,7 @@ func (r *Raster) Area(values []float64, ink color.NRGBA, opacity float64) {
 		if x>=r.Width() {break}
 		if math.IsNaN(v) || math.IsInf(v,0) {continue}
 		y:=(1-unit(v))*(h-1)
+		above:=r.Pixel(x,int(math.Floor(y)))
 		for py:=int(math.Floor(y));py<r.Height();py++ {
 			d:=float64(py)+.5-y
 			if d<0 {continue}
@@ -66,6 +72,12 @@ func (r *Raster) Area(values []float64, ink color.NRGBA, opacity float64) {
 		f:=y-float64(lo)
 		r.Dot(x,lo,edge,1-f)
 		r.Dot(x,lo+1,edge,f)
+		// Represent the edge at eighth-cell resolution where the terminal
+		// supports lower-block Unicode glyphs.
+		row:=int(y/2)
+		n:=int(math.Round((1-(y/2-float64(row)))*8))
+		if n==0 {row++;n=8}
+		if row<r.rows {r.edges[row*r.cols+x]=fractionalEdge{above:above,ink:edge,eighths:n}}
 	}
 }
 // Glow draws a clipped, softly falling point highlight.
@@ -122,6 +134,23 @@ func rasterHex(c color.NRGBA) lipgloss.Color {return lipgloss.Color(fmt.Sprintf(
 func distance(a,b color.NRGBA) float64 {
 	return (math.Abs(float64(a.R)-float64(b.R))+math.Abs(float64(a.G)-float64(b.G))+math.Abs(float64(a.B)-float64(b.B)))/765
 }
+// quantize applies a spatially stable 4x4 ordered dither to five-bit
+// RGB levels, reducing style churn while retaining gradients.
+func quantize(c color.NRGBA,x,y int) color.NRGBA {
+	matrix:=[16]float64{.03125,.53125,.15625,.65625,.78125,.28125,.90625,.40625,.21875,.71875,.09375,.59375,.96875,.46875,.84375,.34375}
+	threshold:=matrix[(y&3)*4+(x&3)]
+	q:=func(v uint8) uint8 {
+		n:=math.Min(31,math.Floor(float64(v)*31/255+threshold))
+		return uint8(math.Round(n*255/31))
+	}
+	return color.NRGBA{R:q(c.R),G:q(c.G),B:q(c.B),A:c.A}
+}
+func (r *Raster) displayPixel(x,y int) color.NRGBA {
+	c:=r.Pixel(x,y)
+	if r.Dither && c!=r.background {return quantize(c,x,y)}
+	return c
+}
+
 // Lines returns exactly rows strings of cols cells. Lip Gloss performs
 // color-profile conversion. ASCII fallback needs no block glyphs or color.
 func (r *Raster) Lines(ascii bool) []string {
@@ -132,9 +161,19 @@ func (r *Raster) Lines(ascii bool) []string {
 	for y:=0;y<r.rows;y++ {
 		var b strings.Builder
 		for x:=0;x<r.cols; {
-			p:=pair{r.Pixel(x,y*2),r.Pixel(x,y*2+1)}
+			if e,ok:=r.edges[y*r.cols+x];ok && !ascii {
+				glyph:=string(rune(0x2580+e.eighths))
+				b.WriteString(lipgloss.NewStyle().Foreground(rasterHex(e.ink)).Background(rasterHex(e.above)).Render(glyph))
+				x++
+				continue
+			}
+			p:=pair{r.displayPixel(x,y*2),r.displayPixel(x,y*2+1)}
 			n:=1
-			for x+n<r.cols && r.Pixel(x+n,y*2)==p.top && r.Pixel(x+n,y*2+1)==p.bottom {n++}
+			for x+n<r.cols {
+				if _,ok:=r.edges[y*r.cols+x+n];ok && !ascii {break}
+				if r.displayPixel(x+n,y*2)!=p.top || r.displayPixel(x+n,y*2+1)!=p.bottom {break}
+				n++
+			}
 			if ascii {
 				contrast:=math.Max(distance(p.top,r.background),distance(p.bottom,r.background))
 				i:=int(math.Round(contrast*8))

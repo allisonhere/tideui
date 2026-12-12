@@ -53,7 +53,8 @@ regional load bars, and deployment progress. Left/right or mouse motion
 inspects the chart, Enter returns to the latest sample. Pause and reduced
 motion freeze the simulation. No network or real service data is used.
 
-The renderer uses two colored pixels per cell and terminal color-profile
-conversion; it does not yet reproduce the upstream SDK's eighth-cell curve
-edge renderer or ordered color dithering. This is an original Go
-implementation inspired by dashboard.ts, not a direct source port.
+The renderer uses colored half-blocks, fractional eighth-cell curve edges,
+optional ordered color dithering, and terminal color-profile conversion.
+This is an original Go implementation inspired by dashboard.ts, not a direct
+source port. It demonstrates the effects rather than reproducing the exact
+upstream dashboard layout.
