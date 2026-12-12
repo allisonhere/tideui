@@ -58,3 +58,14 @@ optional ordered color dithering, and terminal color-profile conversion.
 This is an original Go implementation inspired by dashboard.ts, not a direct
 source port. It demonstrates the effects rather than reproducing the exact
 upstream dashboard layout.
+
+## FTP graph gallery (scene 5)
+
+Press 5 to open the colorful graph gallery. Use g, Enter or right arrow to
+cycle Aurora, Pulse, Spectrum, Radar and Classic; left arrow goes back.
+Press p to cycle Ocean neon, Sunset and Electric palettes. Classic always
+uses phosphor green for comparison. All five share one simulated six-file
+transfer history; there are no real transfers, credentials or network
+connections. The gallery is a visual prototype, not integrated into TideFTP.
+Space pauses; r freezes motion. Terminal color support is handled by
+Lip Gloss. A 100-column terminal with 30 or more rows is recommended.

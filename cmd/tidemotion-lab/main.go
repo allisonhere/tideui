@@ -22,12 +22,13 @@ type model struct {
 	paused,reduced,pending bool
 	phase float64
 	dash *dashboard
+	ftp *ftpGallery
 	last time.Time
 	spring *motion.Spring
 	transition *motion.Transition
 }
 func newModel() *model {
-	return &model{scene:1,dash:newDashboard(),spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
+	return &model{scene:1,dash:newDashboard(),ftp:newFTPGallery(),spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
 }
 func (m *model) moving() bool {
 	return !m.paused && !m.reduced && (m.scene!=2 || m.spring.Active() || m.transition.Active())
@@ -44,6 +45,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 	switch msg:=msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width,m.height=msg.Width,msg.Height
+		n:=max(0,min(m.width,160)/3)
+		if len(m.ftp.peak)!=n {m.ftp.peak=make([]float64,n)}
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "q","ctrl+c","esc": return m,tea.Quit
@@ -51,6 +54,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 		case "2": m.scene=2
 		case "3": m.scene=3
 		case "4": m.scene=4
+		case "5": m.scene=5
+		case "g": if m.scene==5 {m.ftp.style=(m.ftp.style+1)%len(ftpStyles)}
+		case "p": if m.scene==5 {m.ftp.palette=(m.ftp.palette+1)%len(ftpPalettes)}
 		case " ": m.paused=!m.paused; m.last=time.Time{}
 		case "r":
 			m.reduced=!m.reduced
@@ -58,7 +64,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 			if m.reduced {m.spring.Snap(m.spring.Target);m.transition.Snap(m.transition.Target)}
 		case "t": m.themeIndex=(m.themeIndex+1)%len(tideui.BuiltinThemes)
 		case "enter","left","right":
-			if m.scene==4 {
+			if m.scene==5 {
+				if msg.String()=="left" {m.ftp.style=(m.ftp.style+len(ftpStyles)-1)%len(ftpStyles)} else {m.ftp.style=(m.ftp.style+1)%len(ftpStyles)}
+			} else if m.scene==4 {
 				m.dash.key(msg.String(),m.dashboardWidth())
 			} else if m.scene==2 {
 				target:=.85
@@ -80,6 +88,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 			if dt>100*time.Millisecond {dt=100*time.Millisecond}
 			m.phase+=dt.Seconds()
 			if m.scene==4 {m.dash.advance(dt)}
+			if m.scene==5 {m.ftp.advance(dt)}
 			if m.scene==2 {m.spring.Advance(dt);m.transition.Advance(dt)}
 		}
 	}
@@ -119,6 +128,7 @@ func (m *model) View() string {
 	if m.width<30 || m.height<10 {return "TideMotion Lab — resize to at least 30 × 10; q quits"}
 	theme:=tideui.BuiltinThemes[m.themeIndex]
 	if m.scene==4 {return m.dashboardView(theme)}
+	if m.scene==5 {return m.ftpView(theme)}
 	ascii:=theme.UsesASCII()
 	r:=tideui.NewRenderer(theme,tideui.StyleOptions{Density:tideui.Compact,PaneCorners:tideui.RoundCorners})
 	accent:=lipgloss.NewStyle().Foreground(theme.BorderFocus)
@@ -127,7 +137,7 @@ func (m *model) View() string {
 	if m.paused {state="paused"}
 	if m.reduced {state="reduced motion"}
 	nav:=[]string{}
-	for i,name:=range []string{"Ocean wave","Spring & easing","Particle field","Live dashboard"} {
+	for i,name:=range []string{"Ocean wave","Spring & easing","Particle field","Live dashboard","FTP graph gallery"} {
 		nav=append(nav,r.RenderRow(tideui.Row{Prefix:fmt.Sprintf("%d ",i+1),Text:name,Selected:m.scene==i+1},max(8,m.width/3-4)))
 	}
 	w,h:=max(8,min(100,m.width*2/3-6)),max(2,min(18,m.height-8))
@@ -147,8 +157,8 @@ func (m *model) View() string {
 		content=strings.Join(lines,"\n")
 	}
 	return r.Render(tideui.Layout{Width:m.width,Height:m.height,Mode:tideui.SidebarOnly,SidebarRatio:1.0/3.0,
-		Panes:[3]tideui.Pane{{Title:"TideMotion",Content:strings.Join(nav,"\n")},{Title:[]string{"Ocean wave","Spring & easing","Particle field","Live dashboard"}[m.scene-1],Content:content,Focused:true}},
-		Status:&tideui.StatusBar{Left:state+" · "+theme.Name,Right:"1–4 scene  space pause  r motion  t theme  q quit"}})
+		Panes:[3]tideui.Pane{{Title:"TideMotion",Content:strings.Join(nav,"\n")},{Title:[]string{"Ocean wave","Spring & easing","Particle field","Live dashboard","FTP graph gallery"}[m.scene-1],Content:content,Focused:true}},
+		Status:&tideui.StatusBar{Left:state+" · "+theme.Name,Right:"1–5 scene  space pause  r motion  t theme  q quit"}})
 }
 func main() {
 	if _,err:=tea.NewProgram(newModel(),tea.WithAltScreen(),tea.WithMouseCellMotion()).Run();err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
