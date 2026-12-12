@@ -1,0 +1,33 @@
+package motion
+
+import (
+	"image/color"
+	"testing"
+	"unicode/utf8"
+)
+func TestRasterComposition(t *testing.T) {
+	bg:=color.NRGBA{A:255}
+	red:=color.NRGBA{R:255,A:255}
+	r:=NewRaster(4,2,bg)
+	r.Dot(0,0,red,.5)
+	if r.Pixel(0,0).R!=128 {t.Fatal(r.Pixel(0,0))}
+	r.Fill(-2,-2,3,3,red,1)
+	if r.Pixel(0,0)!=red || r.Pixel(1,0)!=bg {t.Fatal("clip")}
+	r.Clear()
+	r.Bar(0,1,4,.375,bg,red)
+	if r.Pixel(0,1).R==0||r.Pixel(1,1).R==0||r.Pixel(2,1)!=bg {t.Fatal("fractional bar")}
+	for _,s:=range r.Lines(true) {if utf8.RuneCountInString(s)!=4 {t.Fatal("width")}}
+}
+func TestRasterAreaGlowDigits(t *testing.T) {
+	bg:=color.NRGBA{A:255}
+	ink:=color.NRGBA{G:255,A:255}
+	r:=NewRaster(12,4,bg)
+	r.Area([]float64{.8,.5,.2},ink,.5)
+	if r.Pixel(0,2)==bg {t.Fatal("area")}
+	r.Glow(8,3,3,ink,1)
+	if r.Pixel(8,3)!=ink||r.Pixel(7,3)==bg {t.Fatal("glow")}
+	r.Clear()
+	if x:=r.Digits(0,0,"12",ink);x!=8||r.Pixel(1,0)!=ink {t.Fatal("digits")}
+	r.Trail(11,7,3,ink)
+	if r.Pixel(11,7)!=ink||r.Pixel(10,7)==bg {t.Fatal("trail")}
+}

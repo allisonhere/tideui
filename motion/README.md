@@ -42,3 +42,18 @@ required notices.
 Not in phase 1: production adoption, colored per-dot canvas, shaders, a shared
 frame coordinator, renderer replacement, animation benchmarking, or automatic
 terminal capability detection beyond the existing theme's ASCII mode.
+
+## Live dashboard (scene 4)
+
+Press 4 for a simulated service dashboard. The reusable Raster supports
+colored half-blocks, alpha compositing, gradient area charts, soft glows,
+fractional gradient bars, moving trails, and bitmap digits. The example
+combines these with scrolling histories, eased counters, pulsing heatmaps,
+regional load bars, and deployment progress. Left/right or mouse motion
+inspects the chart, Enter returns to the latest sample. Pause and reduced
+motion freeze the simulation. No network or real service data is used.
+
+The renderer uses two colored pixels per cell and terminal color-profile
+conversion; it does not yet reproduce the upstream SDK's eighth-cell curve
+edge renderer or ordered color dithering. This is an original Go
+implementation inspired by dashboard.ts, not a direct source port.
