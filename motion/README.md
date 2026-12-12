@@ -1,0 +1,44 @@
+# TideMotion — experimental phase 1
+
+Native Go motion primitives for TideUI. The existing workspace animator and
+all production application APIs remain unchanged. No additional dependencies.
+
+From the TideUI repository root:
+
+    go run ./cmd/tidemotion-lab
+    go test ./motion
+    go test ./...
+    go vet ./...
+
+The lab uses TideUI's existing theme and pane renderer, plus Bubble Tea for
+input and scheduling. Keys: 1 ocean wave, 2 spring and easing, 3 particle field,
+Enter/left/right retarget, Space pause, r reduced motion, t theme, q quit.
+The wave and particles animate intentionally while selected. The spring demo
+requests frames only during motion. Reduced motion snaps the interactive
+values and freezes decorative scenes.
+
+## Integrating into a host
+
+Import github.com/allisonhere/tideui/motion. Keep a Spring or Transition in
+the host model. Call To when a target changes, Advance with elapsed monotonic
+time on the host's tick message, and render Value. Schedule another frame only
+while Active is true; render the final tick even when it returns false.
+For reduced motion, use Snap rather than To and do not schedule effects.
+The primitives are single-owner state, intended for the host's event loop.
+
+Canvas is a bounded, monochrome 2x4 Braille dot buffer with ASCII fallback.
+It returns text, not terminal escape sequences. Hosts apply their own theme
+and clipping. Blend provides RGBA channel interpolation.
+
+## Scope and provenance
+
+Inspired by the public motion and canvas demonstrations in Vercel Labs' TUI
+SDK (https://github.com/vercel-labs/tui). This initial implementation uses
+original Go code and standard animation/graphics mathematics; it does not
+vendor or translate upstream source. Existing TideUI MIT licensing applies.
+If upstream Apache-2.0 source is incorporated later, preserve its license and
+required notices.
+
+Not in phase 1: production adoption, colored per-dot canvas, shaders, a shared
+frame coordinator, renderer replacement, animation benchmarking, or automatic
+terminal capability detection beyond the existing theme's ASCII mode.

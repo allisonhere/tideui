@@ -1,0 +1,147 @@
+// TideMotion Visual Lab is an opt-in experiment, not a production app.
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/allisonhere/tideui"
+	"github.com/allisonhere/tideui/motion"
+)
+
+const frameInterval = time.Second/30
+type tickMsg time.Time
+
+type model struct {
+	width,height,scene,themeIndex int
+	paused,reduced,pending bool
+	phase float64
+	last time.Time
+	spring *motion.Spring
+	transition *motion.Transition
+}
+func newModel() *model {
+	return &model{scene:1,spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
+}
+func (m *model) moving() bool {
+	return !m.paused && !m.reduced && (m.scene!=2 || m.spring.Active() || m.transition.Active())
+}
+func (m *model) schedule() tea.Cmd {
+	if !m.moving() { m.last=time.Time{}; return nil }
+	if m.pending { return nil }
+	m.pending=true
+	if m.last.IsZero() { m.last=time.Now() }
+	return tea.Tick(frameInterval,func(t time.Time) tea.Msg {return tickMsg(t)})
+}
+func (m *model) Init() tea.Cmd { return m.schedule() }
+func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
+	switch msg:=msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width,m.height=msg.Width,msg.Height
+	case tea.KeyMsg:
+		switch msg.String() {
+		case "q","ctrl+c","esc": return m,tea.Quit
+		case "1": m.scene=1
+		case "2": m.scene=2
+		case "3": m.scene=3
+		case " ": m.paused=!m.paused; m.last=time.Time{}
+		case "r":
+			m.reduced=!m.reduced
+			m.last=time.Time{}
+			if m.reduced {m.spring.Snap(m.spring.Target);m.transition.Snap(m.transition.Target)}
+		case "t": m.themeIndex=(m.themeIndex+1)%len(tideui.BuiltinThemes)
+		case "enter","left","right":
+			if m.scene==2 {
+				target:=.85
+				if m.spring.Target>.5 {target=.25}
+				if msg.String()=="left" {target=.25}
+				if msg.String()=="right" {target=.85}
+				if m.reduced {m.spring.Snap(target);m.transition.Snap(target)} else {m.spring.To(target);m.transition.To(target)}
+			}
+		}
+	case tickMsg:
+		m.pending=false
+		if m.moving() {
+			now:=time.Time(msg)
+			dt:=frameInterval
+			if !m.last.IsZero() && now.After(m.last) {dt=now.Sub(m.last)}
+			m.last=now
+			if dt>100*time.Millisecond {dt=100*time.Millisecond}
+			m.phase+=dt.Seconds()
+			if m.scene==2 {m.spring.Advance(dt);m.transition.Advance(dt)}
+		}
+	}
+	return m,m.schedule()
+}
+func wave(c *motion.Canvas,phase float64) {
+	h:=float64(c.Height())
+	for layer:=0;layer<3;layer++ {
+		prev:=0
+		for x:=0;x<c.Width();x++ {
+			u:=float64(x)/math.Max(1,float64(c.Width()-1))
+			y:=int(h*(.48+float64(layer)*.13+.13*math.Sin(u*12-phase*1.7+float64(layer)*.65)+.07*math.Sin(u*23+phase*.9)))
+			if x>0 { c.Line(x-1,prev,x,y) } else {c.Set(x,y)}
+			prev=y
+		}
+	}
+}
+func particles(c *motion.Canvas,phase float64) {
+	w,h:=float64(c.Width()),float64(c.Height())
+	for i:=0;i<70;i++ {
+		seed:=float64(i)
+		angle:=seed*2.39996323+phase*.2
+		r:=math.Mod(seed*.173+phase*.24,1)
+		x:=int(w/2+math.Cos(angle)*r*w*.47)
+		y:=int(h/2+math.Sin(angle)*r*h*.47)
+		c.Set(x,y)
+		if i%5==0 {c.Set(x+1,y)}
+	}
+}
+func bar(v float64,width int,ascii bool) string {
+	n:=int(math.Round(math.Max(0,math.Min(1,v))*float64(width)))
+	full,empty:="█","░"
+	if ascii {full,empty="#","-"}
+	return strings.Repeat(full,n)+strings.Repeat(empty,width-n)
+}
+func (m *model) View() string {
+	if m.width<30 || m.height<10 {return "TideMotion Lab — resize to at least 30 × 10; q quits"}
+	theme:=tideui.BuiltinThemes[m.themeIndex]
+	ascii:=theme.UsesASCII()
+	r:=tideui.NewRenderer(theme,tideui.StyleOptions{Density:tideui.Compact,PaneCorners:tideui.RoundCorners})
+	accent:=lipgloss.NewStyle().Foreground(theme.BorderFocus)
+	muted:=lipgloss.NewStyle().Foreground(theme.Dimmed)
+	state:="live"
+	if m.paused {state="paused"}
+	if m.reduced {state="reduced motion"}
+	nav:=[]string{}
+	for i,name:=range []string{"Ocean wave","Spring & easing","Particle field"} {
+		nav=append(nav,r.RenderRow(tideui.Row{Prefix:fmt.Sprintf("%d ",i+1),Text:name,Selected:m.scene==i+1},max(8,m.width/3-4)))
+	}
+	w,h:=max(8,min(100,m.width*2/3-6)),max(2,min(18,m.height-8))
+	var content string
+	switch m.scene {
+	case 2:
+		content=muted.Render("Enter / ← →  retarget") + "\n\n"+
+			"Spring\n"+accent.Render(bar(m.spring.Value,w,ascii))+"\n"+
+			fmt.Sprintf("%.3f  velocity %.3f",m.spring.Value,m.spring.Velocity)+"\n\n"+
+			"Ease out\n"+accent.Render(bar(m.transition.Value,w,ascii))+"\n"+
+			fmt.Sprintf("%.3f  target %.2f",m.transition.Value,m.transition.Target)
+	default:
+		c:=motion.NewCanvas(w,h)
+		if m.scene==1 {wave(c,m.phase)} else {particles(c,m.phase)}
+		lines:=c.Lines(ascii)
+		for i:=range lines {lines[i]=accent.Render(lines[i])}
+		content=strings.Join(lines,"\n")
+	}
+	return r.Render(tideui.Layout{Width:m.width,Height:m.height,Mode:tideui.SidebarOnly,SidebarRatio:1.0/3.0,
+		Panes:[3]tideui.Pane{{Title:"TideMotion",Content:strings.Join(nav,"\n")},{Title:[]string{"Ocean wave","Spring & easing","Particle field"}[m.scene-1],Content:content,Focused:true}},
+		Status:&tideui.StatusBar{Left:state+" · "+theme.Name,Right:"1–3 scene  space pause  r motion  t theme  q quit"}})
+}
+func main() {
+	if _,err:=tea.NewProgram(newModel(),tea.WithAltScreen()).Run();err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
+}
