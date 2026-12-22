@@ -9,9 +9,9 @@ import "strings"
 // decorates text and removes the rest.
 
 // sanitizeLine returns one line of output with every control character and
-// escape sequence removed except SGR styling, OSC 8 hyperlinks and the inline
-// kitty graphics RenderImage emits. A tab becomes four spaces, as lipgloss
-// draws it.
+// escape sequence removed except SGR styling, OSC 8 hyperlinks, click marks
+// and the inline kitty graphics RenderImage emits. A tab becomes four spaces,
+// as lipgloss draws it.
 func sanitizeLine(line string) string {
 	if !hasControl(line) {
 		return line
@@ -103,12 +103,14 @@ func scanEscape(s string) (n int, keep bool) {
 	return i, false
 }
 
-// allowedString reports whether a string sequence is a hyperlink or one of the
-// graphics commands RenderImage writes into pane content.
+// allowedString reports whether a string sequence is a hyperlink, a click mark
+// or one of the graphics commands RenderImage writes into pane content. Tide
+// apps mark click targets with OSC 7770 and take the marks out of the finished
+// screen; a terminal ignores any that is left.
 func allowedString(kind byte, body string) bool {
 	switch kind {
 	case ']':
-		return strings.HasPrefix(body, "8;")
+		return strings.HasPrefix(body, "8;") || strings.HasPrefix(body, "7770;")
 	case '_':
 		return inlineGraphics(body)
 	}

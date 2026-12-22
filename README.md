@@ -281,8 +281,8 @@ Use `RenderSoftRow` for command palettes and picker rows, and
 ## Untrusted content
 
 Pane content often comes from other people: mail, feeds, messages. Rendered
-output keeps text, colours and styles (SGR), OSC 8 hyperlinks, and the inline
-kitty graphics `RenderImage` emits. Every other escape sequence and control
+output keeps text, colours and styles (SGR), OSC 8 hyperlinks, OSC 7770
+click marks, and the inline kitty graphics `RenderImage` emits. Every other escape sequence and control
 character is removed, so content cannot move the cursor, clear the screen or
 write to the clipboard. Tabs become four spaces.
 

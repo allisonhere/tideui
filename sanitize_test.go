@@ -73,3 +73,12 @@ func TestRenderDropsControlSequencesEverywhere(t *testing.T) {
 		}
 	}
 }
+
+// Contacts and Tasks find what was clicked by marks they put in the text they
+// hand to TideUI.
+func TestSanitizeLineKeepsClickMarks(t *testing.T) {
+	marked := "\x1b]7770;hint:y\x07Delete\x1b]7770;\x07"
+	if got := sanitizeLine(marked + "\x1b]52;c;eA==\x07"); got != marked {
+		t.Fatalf("got %q, want %q", got, marked)
+	}
+}
