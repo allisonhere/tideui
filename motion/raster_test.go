@@ -4,6 +4,10 @@ import (
 	"image/color"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 )
 func TestRasterComposition(t *testing.T) {
 	bg:=color.NRGBA{A:255}
@@ -30,6 +34,31 @@ func TestRasterAreaGlowDigits(t *testing.T) {
 	if x:=r.Digits(0,0,"12",ink);x!=8||r.Pixel(1,0)!=ink {t.Fatal("digits")}
 	r.Trail(11,7,3,ink)
 	if r.Pixel(11,7)!=ink||r.Pixel(10,7)==bg {t.Fatal("trail")}
+}
+
+func TestTransparentDotPreservesFractionalEdge(t *testing.T) {
+	previous := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(previous) })
+
+	r := NewRaster(1, 2, color.NRGBA{A: 255})
+	ink := color.NRGBA{R: 255, A: 255}
+	r.Area([]float64{.5}, ink, .5)
+	if got := ansi.Strip(r.Lines(false)[0]); got != "▂" {
+		t.Fatalf("expected the fractional edge, got %q", got)
+	}
+
+	before := r.Lines(false)[0]
+	r.Dot(0, 0, ink, 0)
+	r.Dot(0, 1, color.NRGBA{G: 255}, 1)
+	if got := r.Lines(false)[0]; got != before {
+		t.Fatalf("transparent draws changed the edge: %q → %q", before, got)
+	}
+
+	r.Dot(0, 0, ink, 1)
+	if got := ansi.Strip(r.Lines(false)[0]); got != "▀" {
+		t.Fatalf("opaque draw did not replace the fractional edge: %q", got)
+	}
 }
 
 func TestFractionalEdgeAndDither(t *testing.T) {

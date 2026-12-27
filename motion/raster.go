@@ -39,6 +39,9 @@ func (r *Raster) Pixel(x,y int) color.NRGBA {
 func (r *Raster) Dot(x,y int, ink color.NRGBA, alpha float64) {
 	if x<0 || y<0 || x>=r.Width() || y>=r.Height() {return}
 	p:=unit(alpha)*float64(ink.A)/255
+	if p == 0 {
+		return
+	}
 	ink.A=255
 	i:=y*r.cols+x
 	delete(r.edges,(y/2)*r.cols+x)
