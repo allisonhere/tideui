@@ -205,6 +205,40 @@ layout.SidebarRatio = m.sidebarRatio.Value()
 Hold one `PaneRatio` per adjustable split — `SidebarRatio`, `UpperRightRatio`,
 a `ColumnRatios` entry, or a `Floating` ratio all work the same way.
 
+## Spinners
+
+The optional `spinners` package has 33 activity spinners, such as `Searching`,
+`Connecting` and `Installing`. Each is a `spinner.Spinner` from
+[Bubbles](https://github.com/charmbracelet/bubbles), so it works with the
+spinner model your application already has:
+
+```go
+import "github.com/allisonhere/tideui/spinners"
+
+m.spinner.Spinner = spinners.Searching
+if m.theme.UsesASCII() {
+    m.spinner.Spinner = spinner.Line // the others are not ASCII
+}
+```
+
+There are two kinds:
+
+- `spinners.Progress`: 10 that build up to a finished state, then start over, for
+  work that gets somewhere. They run on time alone, so use a progress bar when you
+  know how far along the work is.
+- `spinners.Waiting`: 23 that go round with no end in sight, for waiting for a
+  reply, a connection or a person.
+
+Run `go run ./cmd/spinners` to see them all moving, with the Go name of each.
+
+To let people choose one, list `spinners.All`, or one of the two kinds, and save
+its `Name`.
+`spinners.ByName` finds it again. Spinners are one to four cells wide, and each
+keeps its width while it moves.
+
+The frames are from [cli-kit](https://github.com/benjilx/cli-kit) by Ben Gordon,
+under the MIT license in `spinners/LICENSE`.
+
 ## Theme picker
 
 A drop-in modal for previewing and confirming themes:
