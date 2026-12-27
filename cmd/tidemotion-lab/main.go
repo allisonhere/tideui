@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/allisonhere/tideui"
+	"github.com/allisonhere/tideui/cmd/internal/launch"
 	"github.com/allisonhere/tideui/motion"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -27,9 +29,13 @@ type model struct {
 	last time.Time
 	spring *motion.Spring
 	transition *motion.Transition
+	picker tideui.ThemePicker
 }
 func newModel() *model {
-	return &model{scene:1,dash:newDashboard(),ftp:newFTPGallery(),spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
+	return &model{scene:1,themeIndex:themeIndex(launch.Theme(tideui.BuiltinThemes).Name),dash:newDashboard(),ftp:newFTPGallery(),spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
+}
+func themeIndex(name string) int {
+	return slices.IndexFunc(tideui.BuiltinThemes,func(t tideui.Theme) bool {return t.Name==name})
 }
 func (m *model) minSceneSize() (cols, rows int) {
 	switch m.scene {
@@ -66,8 +72,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 		n:=max(0,min(m.width,160)/3)
 		if len(m.ftp.peak)!=n {m.ftp.peak=make([]float64,n)}
 	case tea.KeyMsg:
+		if msg.String()!="ctrl+c" && m.picker.Opened() && m.sceneFits() {
+			m.picker.Update(msg)
+			m.themeIndex=themeIndex(m.picker.PreviewTheme().Name)
+			return m,m.schedule()
+		}
 		switch msg.String() {
-		case "q","ctrl+c","esc": return m,tea.Quit
+		case "q","ctrl+c": return m,tea.Quit
+		case "tab": m.scene=m.scene%5+1
+		case "shift+tab": m.scene=(m.scene+3)%5+1
 		case "1": m.scene=1
 		case "2": m.scene=2
 		case "3": m.scene=3
@@ -80,7 +93,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model,tea.Cmd) {
 			m.reduced=!m.reduced
 			m.last=time.Time{}
 			if m.reduced {m.spring.Snap(m.spring.Target);m.transition.Snap(m.transition.Target)}
-		case "t": m.themeIndex=(m.themeIndex+1)%len(tideui.BuiltinThemes)
+		case "t": m.picker.Open(tideui.BuiltinThemes[m.themeIndex].Name)
 		case "enter","left","right":
 			if m.scene==5 {
 				if msg.String()=="left" {m.ftp.style=(m.ftp.style+len(ftpStyles)-1)%len(ftpStyles)} else {m.ftp.style=(m.ftp.style+1)%len(ftpStyles)}
@@ -143,6 +156,12 @@ func bar(v float64,width int,ascii bool) string {
 	return strings.Repeat(full,n)+strings.Repeat(empty,width-n)
 }
 func (m *model) View() string {
+	view:=m.sceneView()
+	if !m.picker.Opened() || !m.sceneFits() {return view}
+	r:=tideui.NewRenderer(tideui.BuiltinThemes[m.themeIndex],tideui.StyleOptions{PaneCorners:tideui.RoundCorners})
+	return r.OverlayModal(view,m.picker.SoftModal(r,min(46,m.width-4),m.height,"motion").Content,m.width,m.height)
+}
+func (m *model) sceneView() string {
 	if m.width <= 0 || m.height <= 0 {
 		return ""
 	}
@@ -182,7 +201,7 @@ func (m *model) View() string {
 	}
 	return r.Render(tideui.Layout{Width:m.width,Height:m.height,Mode:tideui.SidebarOnly,SidebarRatio:1.0/3.0,
 		Panes:[3]tideui.Pane{{Title:"TideMotion",Content:strings.Join(nav,"\n")},{Title:[]string{"Ocean wave","Spring & easing","Particle field","Live dashboard","FTP graph gallery"}[m.scene-1],Content:content,Focused:true}},
-		Status:&tideui.StatusBar{Left:state+" · "+theme.Name,Right:"1–5 scene  space pause  r motion  t theme  q quit"}})
+		Status:&tideui.StatusBar{Left:state+" · "+theme.Name,Right:"1-5 scene  space pause  r motion  t theme  "+launch.QuitHint()}})
 }
 func main() {
 	if _,err:=tea.NewProgram(newModel(),tea.WithAltScreen(),tea.WithMouseCellMotion()).Run();err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}

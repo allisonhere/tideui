@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/allisonhere/tideui"
+	"github.com/allisonhere/tideui/cmd/internal/launch"
 	"github.com/allisonhere/tideui/motion"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -222,7 +223,7 @@ func (m *model) dashboardView(theme tideui.Theme) string {
 		lines=append(lines,ink(c).Render(fit(status,12))+title.Render(fit(name,12))+r.Lines(ascii)[0]+muted.Render(fit(fmt.Sprintf(" %3.0f%%",p*100),8)))
 	}
 	// On small heights reserve the footer rather than overrun the terminal.
-	footer:=muted.Render(fit("1–4 scenes  ←/→ inspect  Enter latest  space pause  r motion  t theme  q quit",w))
+	footer:=muted.Render(fit("1-5 scene  arrows inspect  enter latest  space pause  r motion  t theme  "+launch.QuitHint(),w))
 	if len(lines)>h-1 {lines=lines[:h-1]}
 	for len(lines)<h-1 {lines=append(lines,"")}
 	return strings.Join(append(lines,footer),"\n")

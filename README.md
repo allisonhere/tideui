@@ -24,6 +24,27 @@ email client, and grew its workspace and plugin layer in
 go get github.com/allisonhere/tideui
 ```
 
+## Demos
+
+From a copy of this repository, open all the demos from one list:
+
+```bash
+go run ./cmd/demo
+```
+
+Quitting a demo goes back to the list. Each one also runs on its own:
+
+| Command | Shows |
+|---|---|
+| `go run ./cmd/layouts` | The five pane layouts, overlays, density and resizing |
+| `go run ./cmd/spinners` | Every spinner, for progress and for waiting |
+| `go run ./cmd/tidemotion-lab` | Animation: springs, particles, live graphs |
+
+They share the same keys: numbers choose what to show, `tab` goes to the next
+part, arrows move, `space` pauses anything that is moving, `t` opens the theme
+picker, `esc` closes it, and `q` quits. The theme chosen in the list carries over
+to the demos.
+
 ## Features
 
 - **Five layout modes** — `StackedRight`, `ThreeColumn`, `SidebarOnly`, `Tabbed`, and `Floating`, each with tunable ratios.

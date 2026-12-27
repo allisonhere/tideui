@@ -1,41 +1,58 @@
+// Command demo opens the other demos from one list. Each demo is a program of
+// its own, which the launcher builds and hands the terminal to until it quits.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/allisonhere/tideui"
+	"github.com/allisonhere/tideui/cmd/internal/launch"
+	"github.com/allisonhere/tideui/spinners"
+)
+
+type demo struct {
+	title, about, command string
+}
+
+var demos = []demo{
+	{"Layouts", "The five ways to arrange panes, with overlays, density, corners and resizing.", "layouts"},
+	{"Spinners", fmt.Sprintf("Every spinner, moving: %d for progress and %d for waiting.",
+		len(spinners.Progress), len(spinners.Waiting)), "spinners"},
+	{"Motion", "Waves, springs, particles, a live dashboard and an FTP graph gallery.", "tidemotion-lab"},
+}
+
+const sidebarW = 28
+
+type (
+	builtMsg struct {
+		path string
+		err  error
+	}
+	closedMsg struct{ err error }
 )
 
 type model struct {
 	width, height int
-	focus         int
+	cursor        int
+	building      bool
+	err           error
+	dir           string // where the built demos go
+	spinner       spinner.Model
 	theme         tideui.Theme
 	picker        tideui.ThemePicker
-	density       tideui.Density
-	paneCorners   tideui.PaneCorners
-	mode          tideui.LayoutMode
-	showOverlay   bool
-	scrollers     [3]tideui.PaneScroller
-	sidebarRatio  tideui.PaneRatio
-	upperRatio    tideui.PaneRatio
 }
 
-func newModel() model {
-	theme := tideui.BuiltinThemes[0]
-	return model{
-		focus:        1,
-		theme:        theme,
-		picker:       tideui.NewThemePicker(tideui.ThemePickerOptions{InitialTheme: theme.Name}),
-		density:      tideui.Compact,
-		paneCorners:  tideui.SquareCorners,
-		mode:         tideui.StackedRight,
-		sidebarRatio: tideui.NewPaneRatio(tideui.PaneRatioOptions{Initial: 0.30, Min: 0.15, Max: 0.5}),
-		upperRatio:   tideui.NewPaneRatio(tideui.PaneRatioOptions{Initial: 0.45, Min: 0.2, Max: 0.75, Step: 0.05}),
-	}
+func newModel(dir string) model {
+	return model{dir: dir, theme: tideui.BuiltinThemes[0], spinner: spinner.New(spinner.WithSpinner(spinners.Compiling))}
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -44,160 +61,131 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
-		if msg.String() == "q" || msg.String() == "ctrl+c" {
-			return m, tea.Quit
+	case spinner.TickMsg:
+		if m.building {
+			var cmd tea.Cmd
+			m.spinner, cmd = m.spinner.Update(msg)
+			return m, cmd
 		}
-		if m.picker.Opened() {
+	case builtMsg:
+		m.building, m.err = false, msg.err
+		if msg.err == nil {
+			run := exec.Command(msg.path)
+			run.Env = launch.Env(m.theme)
+			return m, tea.ExecProcess(run, func(err error) tea.Msg { return closedMsg{err} })
+		}
+	case closedMsg:
+		m.err = msg.err
+	case tea.KeyMsg:
+		key := msg.String()
+		switch {
+		case key == "ctrl+c":
+			return m, tea.Quit
+		case m.picker.Opened():
 			m.picker.Update(msg)
 			m.theme = m.picker.PreviewTheme()
-			return m, nil
-		}
-		switch msg.String() {
-		case "tab":
-			m.focus = (m.focus + 1) % 3
-		case "shift+tab":
-			m.focus = (m.focus + 2) % 3
-		case "t":
-			m.showOverlay = false
-			m.picker.Open(m.theme.Name)
-		case "d":
-			if m.density == tideui.Compact {
-				m.density = tideui.Comfortable
-			} else {
-				m.density = tideui.Compact
-			}
-		case "l":
-			switch m.mode {
-			case tideui.StackedRight:
-				m.mode = tideui.ThreeColumn
-			case tideui.ThreeColumn:
-				m.mode = tideui.SidebarOnly
-			case tideui.SidebarOnly:
-				m.mode = tideui.Tabbed
-			case tideui.Tabbed:
-				m.mode = tideui.Floating
-			default:
-				m.mode = tideui.StackedRight
-			}
-		case "o":
-			m.showOverlay = !m.showOverlay
-		case "c":
-			if m.paneCorners == tideui.RoundCorners {
-				m.paneCorners = tideui.SquareCorners
-			} else {
-				m.paneCorners = tideui.RoundCorners
-			}
-		case "j", "down":
-			m.scrollers[m.focus].ScrollDown(1)
-		case "k", "up":
-			m.scrollers[m.focus].ScrollUp(1)
-		case "g":
-			m.scrollers[m.focus].ScrollToTop()
-		case "shift+left":
-			m.sidebarRatio.Shrink()
-		case "shift+right":
-			m.sidebarRatio.Grow()
-		case "shift+up":
-			m.upperRatio.Shrink()
-		case "shift+down":
-			m.upperRatio.Grow()
+		case key == "q":
+			return m, tea.Quit
+		case !m.building:
+			return m.key(key)
 		}
 	}
 	return m, nil
+}
+
+func (m model) key(key string) (tea.Model, tea.Cmd) {
+	move := func(to int) { m.cursor, m.err = max(0, min(len(demos)-1, to)), nil }
+	switch key {
+	case "1", "2", "3":
+		move(int(key[0] - '1'))
+		return m.open()
+	case "enter":
+		return m.open()
+	case "up", "k":
+		move(m.cursor - 1)
+	case "down", "j":
+		move(m.cursor + 1)
+	case "tab":
+		move((m.cursor + 1) % len(demos))
+	case "shift+tab":
+		move((m.cursor + len(demos) - 1) % len(demos))
+	case "home", "g":
+		move(0)
+	case "end", "G":
+		move(len(demos) - 1)
+	case "t":
+		m.picker.Open(m.theme.Name)
+	}
+	return m, nil
+}
+
+// open builds the selected demo. It starts when builtMsg arrives.
+func (m model) open() (tea.Model, tea.Cmd) {
+	m.building, m.err = true, nil
+	command := demos[m.cursor].command
+	path := filepath.Join(m.dir, command)
+	return m, tea.Batch(m.spinner.Tick, func() tea.Msg {
+		out, err := exec.Command("go", "build", "-o", path, "github.com/allisonhere/tideui/cmd/"+command).CombinedOutput()
+		if err != nil {
+			err = errors.New(strings.TrimSpace(string(out) + "\n" + err.Error()))
+		}
+		return builtMsg{path, err}
+	})
 }
 
 func (m model) View() string {
 	if m.width == 0 {
 		return ""
 	}
-	renderer := tideui.NewRenderer(m.theme, tideui.StyleOptions{Density: m.density, PaneCorners: m.paneCorners})
-	boardWidth := 20
-	items := []string{
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Overview", Suffix: "8", Selected: m.focus == 0}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Roadmap"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Backlog", Muted: true}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "In progress", Suffix: "2"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Review"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Blocked", Muted: true}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Done", Muted: true}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Work"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Personal"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Reading list"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Bookmarks", Suffix: "5"}, boardWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Starred"}, boardWidth),
+	r := tideui.NewRenderer(m.theme, tideui.StyleOptions{PaneCorners: tideui.RoundCorners})
+	width := min(sidebarW, m.width/2)
+	var list []string
+	for i, d := range demos {
+		list = append(list, r.RenderRow(tideui.Row{Prefix: fmt.Sprintf(" %d  ", i+1), Text: d.title, Selected: i == m.cursor}, max(1, width-2)))
 	}
-	taskWidth := 28
-	tasks := []string{
-		renderer.RenderRow(tideui.Row{Prefix: "* ", Text: "Extract UI toolkit", Selected: m.focus == 1}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "* ", Text: "Write tests"}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "* ", Text: "Add scroll support"}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "* ", Text: "Theme picker"}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Publish module", Muted: true}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Write README", Muted: true}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Add examples", Muted: true}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Tag release", Muted: true}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Announce", Muted: true}, taskWidth),
-		renderer.RenderRow(tideui.Row{Prefix: "  ", Text: "Update docs", Muted: true}, taskWidth),
-	}
-	messages := []tideui.Block{
-		{Prefix: "● ", Header: "alice", Meta: "09:41", Body: "The UI toolkit is looking great — themes and layout modes are working perfectly."},
-		{Prefix: "● ", Header: "bob", Meta: "09:43", Body: "Agreed. Just added multi-line block support so message threads like this one render cleanly.", Selected: m.focus == 2},
-		{Prefix: "○ ", Header: "alice", Meta: "09:45", Body: "Does it handle scrolling? Long threads should scroll per-pane.", Muted: true},
-		{Prefix: "○ ", Header: "bob", Meta: "09:46", Body: "Yes — use j/k to scroll any pane. The offset is owned by the app, not the library.", Muted: true},
-		{Prefix: "○ ", Header: "alice", Meta: "09:48", Body: "Nice. And density?", Muted: true},
-		{Prefix: "○ ", Header: "bob", Meta: "09:49", Body: "Press d to toggle compact vs comfortable spacing. Both modes work for blocks.", Muted: true},
-		{Prefix: "○ ", Header: "alice", Meta: "09:51", Body: "What about the floating and tabbed layouts?", Muted: true},
-		{Prefix: "○ ", Header: "bob", Meta: "09:52", Body: "Press l to cycle through all five. Floating panels sit over pane 0. Tabbed shows one pane at a time.", Muted: true},
-	}
-	detail := strings.Join(func() []string {
-		out := make([]string, len(messages))
-		for i, b := range messages {
-			out[i] = renderer.RenderBlock(b, 44)
-		}
-		return out
-	}(), "\n")
 
-	layoutNames := map[tideui.LayoutMode]string{
-		tideui.StackedRight: "stacked-right",
-		tideui.ThreeColumn:  "three-column",
-		tideui.SidebarOnly:  "sidebar-only",
-		tideui.Tabbed:       "tabbed",
-		tideui.Floating:     "floating",
+	d := demos[m.cursor]
+	accent := lipgloss.NewStyle().Foreground(m.theme.LinkColor())
+	about := d.about + "\n\n"
+	switch {
+	case m.building && m.theme.UsesASCII(): // the spinner is not ASCII
+		about += "Opening"
+	case m.building:
+		about += accent.Render(m.spinner.View()) + "  Opening"
+	case m.err != nil:
+		about += lipgloss.NewStyle().Foreground(m.theme.ErrorColor()).Render("Could not open it") + "\n\n" + m.err.Error()
+	default:
+		about += "Press " + accent.Render("enter") + " to open it, and " + accent.Render("q") + " to come back."
 	}
-	layoutName := layoutNames[m.mode]
-	var modal *tideui.Overlay
-	if m.picker.Opened() {
-		pickerModal := m.picker.Modal(renderer, 42, m.height)
-		modal = &pickerModal
-	} else if m.showOverlay {
-		modal = &tideui.Overlay{
-			Visible: true,
-			Title:   "TIDEUI",
-			Content: "This overlay is rendered by the library.\nThe application controls whether it is open.",
-			Footer:  "o close",
-			Width:   52,
-		}
-	}
-	return renderer.Render(tideui.Layout{
-		Width: m.width, Height: m.height, Mode: m.mode,
-		SidebarRatio:    m.sidebarRatio.Value(),
-		UpperRightRatio: m.upperRatio.Value(),
+	layout := tideui.Layout{
+		Width: m.width, Height: m.height, Mode: tideui.SidebarOnly,
+		// Half a cell more than the width wanted, as the renderer rounds down.
+		SidebarRatio: (float64(width) + .5) / float64(m.width),
 		Panes: [3]tideui.Pane{
-			{Title: "Boards", Hint: "tab focus", Content: strings.Join(items, "\n"), Focused: m.focus == 0, ScrollOffset: m.scrollers[0].Offset()},
-			{Title: "Tasks", Hint: "t themes", Content: strings.Join(tasks, "\n"), Focused: m.focus == 1, ScrollOffset: m.scrollers[1].Offset()},
-			{Title: "Detail", Hint: "o modal", Content: detail, Focused: m.focus == 2, ScrollOffset: m.scrollers[2].Offset()},
+			{Title: "TideUI demos", Content: strings.Join(list, "\n"), Focused: true},
+			{Title: d.title, Content: lipgloss.NewStyle().Padding(1, 2).Width(max(1, m.width-width-2)).Render(about)},
 		},
-		Status: &tideui.StatusBar{
-			Left:  fmt.Sprintf("%s  %s  %s  %s", m.theme.Name, m.density, m.paneCorners, layoutName),
-			Right: "tab  j/k scroll  g top  shift+arrows resize  t  d  l  o  c  q",
-		},
-		Modal: modal,
-	})
+		Status: &tideui.StatusBar{Right: "1-3 open  arrows move  enter open  t theme  q quit"},
+	}
+	if m.picker.Opened() {
+		modal := m.picker.SoftModal(r, min(46, m.width-4), m.height, "demos")
+		layout.Modal = &modal
+	}
+	return r.Render(layout)
+}
+
+func start() error {
+	dir, err := os.MkdirTemp("", "tideui-demo-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	_, err = tea.NewProgram(newModel(dir), tea.WithAltScreen()).Run()
+	return err
 }
 
 func main() {
-	if _, err := tea.NewProgram(newModel(), tea.WithAltScreen()).Run(); err != nil {
+	if err := start(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

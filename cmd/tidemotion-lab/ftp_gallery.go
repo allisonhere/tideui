@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/allisonhere/tideui"
+	"github.com/allisonhere/tideui/cmd/internal/launch"
 	"github.com/allisonhere/tideui/motion"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -213,7 +214,7 @@ func (m *model) ftpView(theme tideui.Theme) string {
 		for _,line:=range c.Lines(ascii) {lines=append(lines,ink(rgb(0x33ff66)).Render(line))}
 		lines=append(lines,ftpCellLabel("Classic-style comparison; production TideFTP is unchanged.",w,muted))
 	}
-	footer:=ftpCellLabel("g / arrows style   p palette   space pause   r motion   1-5 scenes   q quit",w,muted)
+	footer:=ftpCellLabel("1-5 scene  arrows style  p palette  space pause  r motion  t theme  "+launch.QuitHint(),w,muted)
 	if len(lines)>h-1 {lines=lines[:h-1]}
 	for len(lines)<h-1 {lines=append(lines,"")}
 	return strings.Join(append(lines,footer),"\n")
