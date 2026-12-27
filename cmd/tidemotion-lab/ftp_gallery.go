@@ -95,7 +95,6 @@ func ftpCellLabel(s string,w int,c color.NRGBA) string {
 }
 func (m *model) ftpView(theme tideui.Theme) string {
 	w,h:=min(m.width,160),m.height
-	if w<48||h<16 {return "FTP graph gallery: resize to 48 x 16. 1-4 other scenes, q quit."}
 	f:=m.ftp
 	p:=ftpPalettes[f.palette]
 	bg:=rgb(0x080e18)

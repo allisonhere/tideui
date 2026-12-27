@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/allisonhere/tideui"
 	"github.com/charmbracelet/lipgloss"
 )
 func TestFTPGraphGallery(t *testing.T) {
@@ -19,7 +18,7 @@ func TestFTPGraphGallery(t *testing.T) {
 			m.ftp.style=i
 			for j:=range ftpPalettes {
 				m.ftp.palette=j
-				v:=m.ftpView(tideui.BuiltinThemes[0])
+				v := m.View()
 				lines:=strings.Split(v,"\n")
 				if len(lines)!=m.height {t.Fatalf("style %d rows %d",i,len(lines))}
 				for _,line:=range lines {if lipgloss.Width(line)>m.width {t.Fatalf("style %d width %d",i,lipgloss.Width(line))}}

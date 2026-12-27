@@ -8,10 +8,11 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/allisonhere/tideui"
 	"github.com/allisonhere/tideui/motion"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const frameInterval = time.Second/30
@@ -30,8 +31,25 @@ type model struct {
 func newModel() *model {
 	return &model{scene:1,dash:newDashboard(),ftp:newFTPGallery(),spring:motion.NewSpring(.25,motion.SpringOptions{Damping:15}),transition:motion.NewTransition(.25,450*time.Millisecond,motion.EaseOut)}
 }
+func (m *model) minSceneSize() (cols, rows int) {
+	switch m.scene {
+	case 4:
+		return 48, 24
+	case 5:
+		return 48, 16
+	default:
+		return 30, 10
+	}
+}
+
+func (m *model) sceneFits() bool {
+	cols, rows := m.minSceneSize()
+	return m.width >= cols && m.height >= rows
+}
+
 func (m *model) moving() bool {
-	return !m.paused && !m.reduced && (m.scene!=2 || m.spring.Active() || m.transition.Active())
+	return m.sceneFits() && !m.paused && !m.reduced &&
+		(m.scene != 2 || m.spring.Active() || m.transition.Active())
 }
 func (m *model) schedule() tea.Cmd {
 	if !m.moving() { m.last=time.Time{}; return nil }
@@ -125,7 +143,13 @@ func bar(v float64,width int,ascii bool) string {
 	return strings.Repeat(full,n)+strings.Repeat(empty,width-n)
 }
 func (m *model) View() string {
-	if m.width<30 || m.height<10 {return "TideMotion Lab — resize to at least 30 × 10; q quits"}
+	if m.width <= 0 || m.height <= 0 {
+		return ""
+	}
+	if !m.sceneFits() {
+		cols, rows := m.minSceneSize()
+		return ansi.Truncate(fmt.Sprintf("Resize to %d x %d; q quits", cols, rows), m.width, "")
+	}
 	theme:=tideui.BuiltinThemes[m.themeIndex]
 	if m.scene==4 {return m.dashboardView(theme)}
 	if m.scene==5 {return m.ftpView(theme)}

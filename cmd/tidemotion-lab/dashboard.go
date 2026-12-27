@@ -109,7 +109,6 @@ func metricText(i int,v float64) string {
 }
 func (m *model) dashboardView(theme tideui.Theme) string {
 	w,h:=m.dashboardWidth(),m.height
-	if w<48||h<24 {return "Live dashboard needs 48 columns × 24 rows. 1–3 other scenes; q quit."}
 	d:=m.dash
 	bg:=themeRGB(theme.Bg,0x10151b)
 	fg:=themeRGB(theme.Fg,0xf0f3f7)

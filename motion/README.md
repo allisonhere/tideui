@@ -15,7 +15,8 @@ input and scheduling. Keys: 1 ocean wave, 2 spring and easing, 3 particle field,
 Enter/left/right retarget, Space pause, r reduced motion, t theme, q quit.
 The wave and particles animate intentionally while selected. The spring demo
 requests frames only during motion. Reduced motion snaps the interactive
-values and freezes decorative scenes.
+values and freezes decorative scenes. A scene stops requesting frames while
+the terminal is too small to display it.
 
 ## Integrating into a host
 
