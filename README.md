@@ -406,6 +406,19 @@ layout.Modal = &overlay
 Use `RenderSoftRow` for command palettes and picker rows, and
 `RenderSoftHints` for quiet lowercase footer hints.
 
+## Integration widgets
+
+What one Tide app offers inside another, drawn the way TideMail draws it:
+
+- `LayoutButtons` places action buttons on at most two lines, with a
+  "More…" button for what does not fit; `NewButtonFaces` gives each state's
+  colors (quiet, main, focused, unavailable) for a theme and surface. Both are
+  presentation-neutral, so a cell-canvas app can paint with them;
+  `RenderButtons` draws them as lipgloss strings.
+- `RenderCardLine` draws one line of a card, after its accent bar.
+- `Renderer.RenderFormPanel` draws a form that creates something in another
+  app; `FormPalette` gives its field rows, choices, review and footer.
+
 ## Untrusted content
 
 Pane content often comes from other people: mail, feeds, messages. Rendered

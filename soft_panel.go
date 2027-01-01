@@ -14,6 +14,9 @@ type SoftPanel struct {
 	Title   string
 	Content string
 	Width   int
+	// Surface, when set, is the panel's fill in place of the modal surface
+	// (integration forms use FormSurface, as TideMail does).
+	Surface lipgloss.Color
 }
 
 // SoftHint is one key/action pair in a soft modal footer.
@@ -90,6 +93,9 @@ func (r Renderer) RenderSoftPanel(panel SoftPanel) string {
 	}
 	width = max(1, width)
 	chrome := newSoftChrome(r.Styles)
+	if panel.Surface != "" {
+		chrome = newSoftChromeOn(r.Styles, panel.Surface)
+	}
 	inner := clampView(panel.Content, width, max(1, strings.Count(panel.Content, "\n")+1), chrome.baseBg)
 	if chrome.plain {
 		label := " " + panel.Prefix + " - "
