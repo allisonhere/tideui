@@ -140,10 +140,10 @@ for _, t := range tideui.BuiltinThemes { /* ... */ }
 
 `BuiltinThemes` holds 55 themes in 24 families (Catppuccin, Tokyo Night, Rosé
 Pine, Gruvbox, Solarized, Selenized, Nightfox, Kanagawa, Ayu, GitHub, Nord,
-Dracula, One Dark Pro and more), grouped so that variants of a family are adjacent. The
-palettes are copied from each upstream project's source, with their licenses,
-and are defined in `themes_collection.go`. `Theme.Family` and `Theme.Variant`
-label them for pickers, and `Theme.Label()` joins the two.
+Dracula, One Dark Pro and more), grouped so that variants of a family are
+adjacent. The palettes are copied from each upstream project's source, with their
+licenses, and are defined in `theme/collection.go`. `Theme.Family` and
+`Theme.Variant` label them for pickers, and `Theme.Label()` joins the two.
 
 Besides the twelve core colors, a theme can carry optional `Success`,
 `Warning`, `Link`, `Quote`, `Match`, `Tag` and `Cursor` roles. The
@@ -160,6 +160,25 @@ theme = tideui.ThemeOverrides{
     Accent: "#f5c2e7",
 }.Apply(tideui.CatppuccinMocha)
 ```
+
+### Themes without Bubble Tea or Lip Gloss v1
+
+The palettes and contrast helpers live in `tideui/theme`, which imports only the
+standard library. Its colors are plain `"#rrggbb"` strings, so an application on
+Bubble Tea v2, or on neither library, can share the same themes:
+
+```go
+import (
+    "charm.land/lipgloss/v2"
+    "github.com/allisonhere/tideui/theme"
+)
+
+t, _ := theme.ByName("nord")
+bg := lipgloss.Color(string(t.Bg))
+```
+
+`tideui` wraps that package, so add or change a palette in `theme/collection.go`.
+A new palette also needs an entry in `theme.Builtin`.
 
 `Theme.UsesASCII()` reports VT52 mode (ASCII-only glyphs) so callers can adapt.
 `StyleOptions{Density: tideui.Comfortable}` adds spacing; `Compact` removes it.
