@@ -77,6 +77,31 @@ func (t Theme) textRole(c, fallback Color, minimum float64) Color {
 	return Legible(firstColor(c, fallback), t.Bg, minimum)
 }
 
+// ModalSurface is the background modals are drawn on: Overlay, or Bg moved
+// slightly in lightness when the theme sets none.
+func (t Theme) ModalSurface() Color {
+	switch {
+	case t.Overlay != "":
+		return t.Overlay
+	case IsDark(t.Bg):
+		return AdjustLightness(t.Bg, 0.06)
+	}
+	return AdjustLightness(t.Bg, -0.06)
+}
+
+// On returns t for text on another surface: Bg is that surface, Fg is readable
+// on it, and the *Color accessors correct against it, so
+// t.On(t.ModalSurface()).LinkColor() is a link color for a modal. An empty
+// surface returns t unchanged.
+func (t Theme) On(surface Color) Theme {
+	if surface == "" {
+		return t
+	}
+	t.Bg = surface
+	t.Fg = Legible(t.Fg, surface, contrastText)
+	return t
+}
+
 // SuccessColor is Success (Unread when unset), readable on Bg at 4.5:1.
 func (t Theme) SuccessColor() Color { return t.textRole(t.Success, t.Unread, 4.5) }
 

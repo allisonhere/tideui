@@ -24,6 +24,79 @@ func TestThemeLookupAndOverrides(t *testing.T) {
 	}
 }
 
+func TestOverridesReachEveryRole(t *testing.T) {
+	got := ThemeOverrides{
+		Accent: "#aa0001", Border: "#aa0002", Selected: "#aa0003", Surface: "#ffffff", Muted: "#aa0005",
+		Unread: "#aa0006", Error: "#aa0007", Success: "#aa0008", Warning: "#aa0009", Link: "#aa000a",
+		Quote: "#aa000b", Match: "#aa000c", Tag: "#aa000d", Cursor: "#aa000e",
+	}.Apply(CatppuccinMocha)
+	for name, pair := range map[string][2]lipgloss.Color{
+		"BorderFocus": {got.BorderFocus, "#aa0001"}, "Border": {got.Border, "#aa0002"},
+		"Selected": {got.Selected, "#aa0003"}, "StatusBar": {got.StatusBar, "#ffffff"},
+		"Overlay": {got.Overlay, "#ffffff"}, "Dimmed": {got.Dimmed, "#aa0005"},
+		"Unread": {got.Unread, "#aa0006"}, "Error": {got.Error, "#aa0007"},
+		"Success": {got.Success, "#aa0008"}, "Warning": {got.Warning, "#aa0009"},
+		"Link": {got.Link, "#aa000a"}, "Quote": {got.Quote, "#aa000b"},
+		"Match": {got.Match, "#aa000c"}, "Tag": {got.Tag, "#aa000d"}, "Cursor": {got.Cursor, "#aa000e"},
+	} {
+		if pair[0] != pair[1] {
+			t.Errorf("%s = %s, want %s", name, pair[0], pair[1])
+		}
+	}
+	// Mocha's pale status text has to darken on the white surface.
+	if ratio := contrastRatio(got.StatusFg, got.StatusBar); ratio < 4.5 {
+		t.Errorf("status text is %.2f:1 on the new surface", ratio)
+	}
+	if kept := (ThemeOverrides{}).Apply(CatppuccinMocha); kept != CatppuccinMocha {
+		t.Errorf("empty overrides changed the theme: %+v", kept)
+	}
+}
+
+func TestRolesReadOnModals(t *testing.T) {
+	for _, th := range BuiltinThemes {
+		surface := th.ModalSurface()
+		on := th.On(surface)
+		for name, c := range map[string]lipgloss.Color{
+			"text": on.Fg, "success": on.SuccessColor(), "warning": on.WarningColor(), "error": on.ErrorColor(),
+			"link": on.LinkColor(), "quote": on.QuoteColor(), "tag": on.TagColor(), "unread": on.UnreadColor(),
+		} {
+			if got := contrastRatio(c, surface); got < 4.5 {
+				t.Errorf("%s: %s is %.2f:1 on the modal surface, want 4.5", th.Name, name, got)
+			}
+		}
+		if th.On("") != th {
+			t.Errorf("%s: On an empty surface changed the theme", th.Name)
+		}
+	}
+	if bare := (Theme{Bg: "#101010"}); bare.ModalSurface() == "" || bare.ModalSurface() == bare.Bg {
+		t.Errorf("a theme without Overlay has modal surface %q", bare.ModalSurface())
+	}
+}
+
+func TestTonesUseTheThemesOwnStatusColors(t *testing.T) {
+	th := CatppuccinMocha
+	th.Success, th.Warning = "#00ff88", "#ffcc00"
+	r := NewRenderer(th, StyleOptions{})
+	if got := r.ToneColor(ToneGood); got != th.Success {
+		t.Errorf("good = %s, want the theme's Success", got)
+	}
+	if got := r.ToneColor(ToneWarning); got != th.Warning {
+		t.Errorf("warning = %s, want the theme's Warning", got)
+	}
+	if got := r.Styles.Workspace.BadgeFg; got != th.Unread {
+		t.Errorf("unread badge = %s, want the theme's Unread", got)
+	}
+	// A theme with neither still gets usable colors.
+	th.Success, th.Warning = "", ""
+	r = NewRenderer(th, StyleOptions{})
+	if got := r.ToneColor(ToneGood); got != th.Unread {
+		t.Errorf("good without Success = %s, want Unread", got)
+	}
+	if got := r.ToneColor(ToneWarning); contrastRatio(got, th.Bg) < 3 {
+		t.Errorf("warning without Warning = %q", got)
+	}
+}
+
 func TestVT52BuildsPlainPresentation(t *testing.T) {
 	styles := BuildStyles(VT52, StyleOptions{Density: Comfortable})
 	if !styles.PlainUI {

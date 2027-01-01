@@ -46,13 +46,29 @@ type Theme struct {
 }
 
 // ThemeOverrides replaces presentation colors without requiring a new theme.
+// Empty fields keep the theme's own color.
 type ThemeOverrides struct {
 	Background lipgloss.Color
-	Foreground lipgloss.Color
-	Accent     lipgloss.Color
+	Foreground lipgloss.Color // body and status bar text
+	Accent     lipgloss.Color // focus, selection and modal border
+
+	Border   lipgloss.Color // unfocused borders
+	Selected lipgloss.Color // selection, in place of Accent
+	Surface  lipgloss.Color // status bar and modal background
+	Muted    lipgloss.Color
+	Unread   lipgloss.Color
+	Error    lipgloss.Color
+	Success  lipgloss.Color
+	Warning  lipgloss.Color
+	Link     lipgloss.Color
+	Quote    lipgloss.Color
+	Match    lipgloss.Color
+	Tag      lipgloss.Color
+	Cursor   lipgloss.Color
 }
 
-// Apply returns base with each non-empty override applied.
+// Apply returns base with each non-empty override applied. Colors are taken as
+// given, except that status bar text stays readable on an overridden Surface.
 func (o ThemeOverrides) Apply(base Theme) Theme {
 	out := base
 	if o.Background != "" {
@@ -66,6 +82,24 @@ func (o ThemeOverrides) Apply(base Theme) Theme {
 		out.BorderFocus = o.Accent
 		out.Selected = o.Accent
 		out.OverlayBorder = o.Accent
+	}
+	if o.Surface != "" {
+		out.StatusBar = o.Surface
+		out.Overlay = o.Surface
+		out.StatusFg = Legible(out.StatusFg, o.Surface, 4.5)
+	}
+	for _, field := range []struct {
+		override lipgloss.Color
+		target   *lipgloss.Color
+	}{
+		{o.Border, &out.Border}, {o.Selected, &out.Selected}, {o.Muted, &out.Dimmed},
+		{o.Unread, &out.Unread}, {o.Error, &out.Error}, {o.Success, &out.Success},
+		{o.Warning, &out.Warning}, {o.Link, &out.Link}, {o.Quote, &out.Quote},
+		{o.Match, &out.Match}, {o.Tag, &out.Tag}, {o.Cursor, &out.Cursor},
+	} {
+		if field.override != "" {
+			*field.target = field.override
+		}
 	}
 	return out
 }
@@ -134,6 +168,18 @@ func fromPalette(p theme.Theme) Theme {
 		Tag:           lipgloss.Color(p.Tag),
 		Cursor:        lipgloss.Color(p.Cursor),
 	}
+}
+
+// ModalSurface is the background modals are drawn on: Overlay, or Bg moved
+// slightly in lightness when the theme sets none.
+func (t Theme) ModalSurface() lipgloss.Color { return lipgloss.Color(t.palette().ModalSurface()) }
+
+// On returns t for text on another surface: Bg is that surface, Fg is readable
+// on it, and the *Color accessors correct against it, so
+// t.On(t.ModalSurface()).LinkColor() is a link color for a modal. An empty
+// surface returns t unchanged.
+func (t Theme) On(surface lipgloss.Color) Theme {
+	return fromPalette(t.palette().On(theme.Color(surface)))
 }
 
 // SuccessColor is Success (Unread when unset), readable on Bg at 4.5:1.

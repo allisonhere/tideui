@@ -1,6 +1,10 @@
 package tideui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"cmp"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // Density controls spacing across rows, chrome, and overlays. It is a
 // first-class look-and-feel choice: dashboards prefer Dense, while reading
@@ -334,7 +338,7 @@ type Styles struct {
 	// Status bar segments — render text then join with StatusBarSeparator.
 	StatusBar     lipgloss.Style // main status bar background and text
 	StatusError   lipgloss.Style // error message segment (bold, error colour)
-	StatusSuccess lipgloss.Style // success/confirmation segment (bold, Unread colour)
+	StatusSuccess lipgloss.Style // success/confirmation segment (bold, Success color)
 	StatusHint    lipgloss.Style // low-contrast keyboard hint
 	StatusNotice  lipgloss.Style // accent-background announcement segment
 	// StatusBarJoiner renders the separator returned by StatusBarSeparator.
@@ -500,9 +504,10 @@ func buildWorkspaceStyles(t Theme) WorkspaceStyles {
 	selection := selectionBgForRatio(t.Bg, selectedBgMinContrast)
 	selectionInactive := selectionBgForRatio(t.Bg, 1.8)
 	keyBg := selectionBgForRatio(t.Bg, 2.2)
-	good := legibleText(t.Unread, t.Bg, 3.0)
+	unread := legibleText(t.Unread, t.Bg, 3.0)
+	good := legibleText(cmp.Or(t.Success, t.Unread), t.Bg, 3.0)
 	bad := legibleText(t.Error, t.Bg, 3.0)
-	warning := legibleText(MixColors(t.Unread, t.Error, 0.5), t.Bg, 3.0)
+	warning := legibleText(cmp.Or(t.Warning, MixColors(t.Unread, t.Error, 0.5)), t.Bg, 3.0)
 	muted := mutedText(t.Fg, t.Bg)
 	separator := adjustLightness(idle, dimStep)
 	toneBg := func(c lipgloss.Color) lipgloss.Color { return MixColors(t.Bg, c, 0.22) }
@@ -534,7 +539,7 @@ func buildWorkspaceStyles(t Theme) WorkspaceStyles {
 		TabBadgeBg:  selection,
 		TabBadgeFg:  readableText(accent, selection, 4.5),
 
-		BadgeFg:        good,
+		BadgeFg:        unread,
 		BadgeBg:        selection,
 		BadgeGoodBg:    toneBg(good),
 		BadgeGoodFg:    good,
@@ -836,9 +841,9 @@ func BuildStyles(base Theme, options StyleOptions) Styles {
 		StatusBar: lipgloss.NewStyle().Background(t.StatusBar).
 			Foreground(readableText(t.StatusFg, t.StatusBar, 4.5)).Padding(0, 1),
 		StatusError: lipgloss.NewStyle().Background(t.StatusBar).
-			Foreground(readableText(t.Error, t.StatusBar, 4.5)).Bold(true).Padding(0, 1),
+			Foreground(legibleText(t.Error, t.StatusBar, 4.5)).Bold(true).Padding(0, 1),
 		StatusSuccess: lipgloss.NewStyle().Background(t.StatusBar).
-			Foreground(readableText(t.Unread, t.StatusBar, 4.5)).Bold(true).Padding(0, 1),
+			Foreground(legibleText(cmp.Or(t.Success, t.Unread), t.StatusBar, 4.5)).Bold(true).Padding(0, 1),
 		StatusHint: lipgloss.NewStyle().Background(t.StatusBar).
 			Foreground(readableText(t.StatusFg, t.StatusBar, 3.0)),
 		StatusBarJoiner: lipgloss.NewStyle().Background(t.StatusBar).

@@ -68,15 +68,7 @@ func legibleText(c, bg lipgloss.Color, minimum float64) lipgloss.Color {
 	return Legible(c, bg, minimum)
 }
 
-func modalSurface(t Theme) lipgloss.Color {
-	if t.Overlay != "" {
-		return t.Overlay
-	}
-	if isDark(t.Bg) {
-		return adjustLightness(t.Bg, 0.06)
-	}
-	return adjustLightness(t.Bg, -0.06)
-}
+func modalSurface(t Theme) lipgloss.Color { return t.ModalSurface() }
 
 func focusLineBg(t Theme) lipgloss.Color {
 	step := 0.04

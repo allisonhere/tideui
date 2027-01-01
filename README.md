@@ -131,6 +131,17 @@ pane 0). All ratio fields default to sensible values when left zero.
 Set `Pane.HideHeader` to leave out a pane's title row and give the row to its
 content. `Tabbed` keeps its tab bar either way.
 
+`Layout.PaneAt` turns a mouse position into the pane drawn there:
+
+```go
+if hit, ok := layout.PaneAt(msg.X, msg.Y); ok {
+    m.focused = hit.Pane
+    if hit.Content {
+        m.selectRow(hit.Y + layout.Panes[hit.Pane].ScrollOffset)
+    }
+}
+```
+
 ## Theming
 
 ```go
@@ -153,13 +164,23 @@ theme already has when it is unset), lightness-adjusted by `Legible` to 4.5:1
 on the background (3:1 for match and cursor). Palette values are never edited;
 only the accessors adjust.
 
+For text on another surface, take the theme `On` it first:
+
+```go
+modal := theme.On(theme.ModalSurface())
+link := lipgloss.NewStyle().Foreground(modal.LinkColor())
+```
+
 Override individual colors without forking a palette:
 
 ```go
 theme = tideui.ThemeOverrides{
     Accent: "#f5c2e7",
+    Link:   "#89dceb",
 }.Apply(tideui.CatppuccinMocha)
 ```
+
+Every color can be overridden; `Surface` sets the status bar and modals together.
 
 ### Themes without Bubble Tea or Lip Gloss v1
 
