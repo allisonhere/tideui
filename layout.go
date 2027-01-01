@@ -235,6 +235,25 @@ func (r Renderer) RenderBlock(block Block, width int) string {
 	return headerLine + "\n" + bodyContent
 }
 
+// visibleSource cuts content to the lines that can reach a pane showing height
+// rows from offset, so a long document is not styled and wrapped on every frame.
+// Each source line makes at least one row, so nothing visible is lost.
+func visibleSource(content string, offset, height int) string {
+	offset = max(0, offset)
+	if offset > len(content) {
+		return content // past the end, where the offset is clamped to the last row
+	}
+	end := 0
+	for range offset + height {
+		next := strings.IndexByte(content[end:], '\n')
+		if next < 0 {
+			return content
+		}
+		end += next + 1
+	}
+	return content[:max(0, end-1)]
+}
+
 func applyScrollOffset(content string, offset int) string {
 	if offset <= 0 {
 		return content
@@ -245,15 +264,9 @@ func applyScrollOffset(content string, offset int) string {
 }
 
 func (r Renderer) renderStackedRight(panes [3]Pane, width, height int, sidebarRatio, upperRatio float64) string {
-	if sidebarRatio <= 0 || sidebarRatio >= 1 {
-		sidebarRatio = 0.28
-	}
-	if upperRatio <= 0 || upperRatio >= 1 {
-		upperRatio = 0.40
-	}
-	sidebarWidth := ratioSize(width, sidebarRatio)
+	sidebarWidth := ratioSizeOr(width, sidebarRatio, defaultSidebarRatio)
 	rightWidth := width - sidebarWidth
-	upperHeight := ratioSize(height, upperRatio)
+	upperHeight := ratioSizeOr(height, upperRatio, defaultUpperRightRatio)
 	lowerHeight := height - upperHeight
 
 	left := r.renderPane(panes[0], sidebarWidth, height)
@@ -274,43 +287,44 @@ func (r Renderer) renderThreeColumn(panes [3]Pane, width, height int, ratios [3]
 }
 
 func (r Renderer) renderSidebarOnly(panes [3]Pane, width, height int, sidebarRatio float64) string {
-	if sidebarRatio <= 0 || sidebarRatio >= 1 {
-		sidebarRatio = 0.28
-	}
-	sidebarWidth := ratioSize(width, sidebarRatio)
+	sidebarWidth := ratioSizeOr(width, sidebarRatio, defaultSidebarRatio)
 	mainWidth := width - sidebarWidth
 	left := r.renderPane(panes[0], sidebarWidth, height)
 	right := r.renderPane(panes[1], mainWidth, height)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
 
-func (r Renderer) renderTabbed(panes [3]Pane, width, height int) string {
-	// Only slots that were filled in get a tab, wherever they sit: a layout
-	// using the first and third has two tabs, and neither is blank.
-	present := make([]Pane, 0, len(panes))
-	for _, pane := range panes {
+// tabPanes returns the panes that get a tab and the one whose content shows.
+// Only slots that were filled in get a tab, wherever they sit: a layout using
+// the first and third has two tabs, and neither is blank.
+func tabPanes(panes [3]Pane) (tabs []int, active int) {
+	for i, pane := range panes {
 		if pane.Title != "" || pane.Content != "" {
-			present = append(present, pane)
+			tabs = append(tabs, i)
 		}
 	}
-	if len(present) == 0 {
-		present = panes[:1]
+	if len(tabs) == 0 {
+		tabs = []int{0}
 	}
-	active := present[0]
-	for _, pane := range panes {
+	for i, pane := range panes {
 		if pane.Focused {
-			active = pane
-			break
+			return tabs, i
 		}
 	}
-	tabWidth := width / len(present)
-	headers := make([]string, 0, len(present))
-	for i, pane := range present {
-		if i == len(present)-1 {
-			headers = append(headers, r.renderHeader(pane, max(1, width-tabWidth*i)))
+	return tabs, tabs[0]
+}
+
+func (r Renderer) renderTabbed(panes [3]Pane, width, height int) string {
+	tabs, activeIndex := tabPanes(panes)
+	active := panes[activeIndex]
+	tabWidth := width / len(tabs)
+	headers := make([]string, 0, len(tabs))
+	for i, index := range tabs {
+		if i == len(tabs)-1 {
+			headers = append(headers, r.renderHeader(panes[index], max(1, width-tabWidth*i)))
 			continue
 		}
-		headers = append(headers, r.renderHeader(pane, tabWidth))
+		headers = append(headers, r.renderHeader(panes[index], tabWidth))
 	}
 	tabBar := lipgloss.JoinHorizontal(lipgloss.Top, headers...)
 
@@ -318,21 +332,15 @@ func (r Renderer) renderTabbed(panes [3]Pane, width, height int) string {
 	if contentHeight == 0 {
 		return tabBar
 	}
-	bodyContent := r.Styles.DetailBody.Width(width).Render(active.Content)
+	bodyContent := r.Styles.DetailBody.Width(width).Render(visibleSource(active.Content, active.ScrollOffset, contentHeight))
 	bodyContent = applyScrollOffset(bodyContent, active.ScrollOffset)
 	body := clampView(bodyContent, width, contentHeight, r.Styles.Theme.Bg)
 	return lipgloss.JoinVertical(lipgloss.Left, tabBar, body)
 }
 
 func (r Renderer) renderFloating(panes [3]Pane, width, height int, floatWidthRatio, floatHeightRatio float64) string {
-	if floatWidthRatio <= 0 || floatWidthRatio >= 1 {
-		floatWidthRatio = 0.45
-	}
-	if floatHeightRatio <= 0 || floatHeightRatio >= 1 {
-		floatHeightRatio = 0.50
-	}
-	panelWidth := ratioSize(width, floatWidthRatio)
-	panel1Height := ratioSize(height, floatHeightRatio)
+	panelWidth := ratioSizeOr(width, floatWidthRatio, defaultFloatWidthRatio)
+	panel1Height := ratioSizeOr(height, floatHeightRatio, defaultFloatHeightRatio)
 	panel2Height := height - panel1Height
 
 	bg := r.renderPane(panes[0], width, height)
@@ -372,7 +380,7 @@ func (r Renderer) renderPane(pane Pane, width, height int) string {
 	if pane.HideHeader {
 		contentHeight = innerHeight
 	}
-	bodyContent := StyleOver(r.Styles.DetailBody.Width(innerWidth), pane.Content)
+	bodyContent := StyleOver(r.Styles.DetailBody.Width(innerWidth), visibleSource(pane.Content, pane.ScrollOffset, contentHeight))
 	bodyContent = applyScrollOffset(bodyContent, pane.ScrollOffset)
 	body := clampView(bodyContent, innerWidth, contentHeight, r.Styles.Theme.Bg)
 	content := body
@@ -496,6 +504,21 @@ func alignRow(prefix, text, suffix string, width int) string {
 		line += " " + suffix
 	}
 	return line + strings.Repeat(" ", max(0, width-lipgloss.Width(line)))
+}
+
+// Ratios a Layout uses where its own are zero or out of range.
+const (
+	defaultSidebarRatio     = 0.28
+	defaultUpperRightRatio  = 0.40
+	defaultFloatWidthRatio  = 0.45
+	defaultFloatHeightRatio = 0.50
+)
+
+func ratioSizeOr(total int, ratio, fallback float64) int {
+	if ratio <= 0 || ratio >= 1 {
+		ratio = fallback
+	}
+	return ratioSize(total, ratio)
 }
 
 func ratioSize(total int, ratio float64) int {
