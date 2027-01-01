@@ -123,6 +123,18 @@ var (
 	SolarizedLight = collectionTheme("solarized-light", "Solarized", "Light", palette{bg: "fdf6e3", fg: "586e75", border: "93a1a1", accent: "268bd2", surface: "eee8d5", muted: "93a1a1", red: "dc322f", green: "859900", yellow: "b58900", link: "268bd2", quote: "2aa198", tag: "6c71c4", match: "cb4b16", cursor: "586e75"})
 )
 
+// Selenized — https://github.com/jan-warchol/selenized (MIT).
+var (
+	// SelenizedDark is the Selenized Dark palette.
+	SelenizedDark = collectionTheme("selenized-dark", "Selenized", "Dark", palette{bg: "103c48", fg: "adbcbc", border: "72898f", accent: "4695f7", surface: "184956", muted: "72898f", red: "fa5750", green: "75b938", yellow: "dbb32d", link: "4695f7", quote: "41c7b9", tag: "af88eb", match: "ed8649", cursor: "cad8d9"})
+	// SelenizedBlack is the Selenized Black palette.
+	SelenizedBlack = collectionTheme("selenized-black", "Selenized", "Black", palette{bg: "181818", fg: "b9b9b9", border: "777777", accent: "368aeb", surface: "252525", muted: "777777", red: "ed4a46", green: "70b433", yellow: "dbb32d", link: "368aeb", quote: "3fc5b7", tag: "a580e2", match: "e67f43", cursor: "dedede"})
+	// SelenizedLight is the Selenized Light palette.
+	SelenizedLight = collectionTheme("selenized-light", "Selenized", "Light", palette{bg: "fbf3db", fg: "53676d", border: "909995", accent: "0072d4", surface: "ece3cc", muted: "909995", red: "d2212d", green: "489100", yellow: "ad8900", link: "0072d4", quote: "009c8f", tag: "8762c6", match: "c25d1e", cursor: "3a4d53"})
+	// SelenizedWhite is the Selenized White palette.
+	SelenizedWhite = collectionTheme("selenized-white", "Selenized", "White", palette{bg: "ffffff", fg: "474747", border: "878787", accent: "0064e4", surface: "ebebeb", muted: "878787", red: "d6000c", green: "1d9700", yellow: "c49700", link: "0064e4", quote: "00ad9c", tag: "7f51d6", match: "d04a00", cursor: "282828"})
+)
+
 // Everforest — https://github.com/sainnhe/everforest (MIT).
 var (
 	// EverforestDark is the Everforest Dark palette.
@@ -275,6 +287,10 @@ var BuiltinThemes = []Theme{
 	KanagawaLotus,
 	SolarizedDark,
 	SolarizedLight,
+	SelenizedDark,
+	SelenizedBlack,
+	SelenizedLight,
+	SelenizedWhite,
 	EverforestDark,
 	EverforestLight,
 	Nightfox,

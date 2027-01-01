@@ -67,6 +67,7 @@ func TestBuiltinThemeFamiliesAndVariants(t *testing.T) {
 		"GitHub":      {"github-dark", "github-dark-dimmed", "github-light"},
 		"Gruvbox":     {"gruvbox-dark", "gruvbox-light"},
 		"Solarized":   {"solarized-dark", "solarized-light"},
+		"Selenized":   {"selenized-dark", "selenized-black", "selenized-light", "selenized-white"},
 		"Ayu":         {"ayu-dark", "ayu-mirage", "ayu-light"},
 		"Kanagawa":    {"kanagawa-wave", "kanagawa-dragon", "kanagawa-lotus"},
 		"Nightfox":    {"nightfox", "dayfox", "dawnfox", "duskfox", "nordfox", "terafox", "carbonfox"},

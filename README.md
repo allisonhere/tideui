@@ -48,7 +48,7 @@ to the demos.
 ## Features
 
 - **Five layout modes** — `StackedRight`, `ThreeColumn`, `SidebarOnly`, `Tabbed`, and `Floating`, each with tunable ratios.
-- **51 built-in themes** in 23 families (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
+- **55 built-in themes** in 24 families (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
 - **Themed chrome** — pane headers, status bars, centered modal overlays, and a ready-made theme picker.
 - **Soft modal panels** — Tide-family modal chrome with embedded border titles, quiet hint footers, and rail-focused rows.
 - **Full-border pane focus** — every pane renders a 4-sided border colored by focus state, contrast-boosted to a 7:1 floor (square or round corners) so the focused pane is never hard to spot.
@@ -138,9 +138,9 @@ theme, ok := tideui.ThemeByName("nord")   // false if unknown
 for _, t := range tideui.BuiltinThemes { /* ... */ }
 ```
 
-`BuiltinThemes` holds 51 themes in 23 families (Catppuccin, Tokyo Night, Rosé
-Pine, Gruvbox, Solarized, Nightfox, Kanagawa, Ayu, GitHub, Nord, Dracula, One
-Dark Pro and more), grouped so that variants of a family are adjacent. The
+`BuiltinThemes` holds 55 themes in 24 families (Catppuccin, Tokyo Night, Rosé
+Pine, Gruvbox, Solarized, Selenized, Nightfox, Kanagawa, Ayu, GitHub, Nord,
+Dracula, One Dark Pro and more), grouped so that variants of a family are adjacent. The
 palettes are copied from each upstream project's source, with their licenses,
 and are defined in `themes_collection.go`. `Theme.Family` and `Theme.Variant`
 label them for pickers, and `Theme.Label()` joins the two.
