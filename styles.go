@@ -214,7 +214,8 @@ func EmojiRepoIcons() RepoIcons {
 }
 
 // NerdRepoIcons uses Nerd Font glyphs. They are private-use code points, so
-// they only draw in a patched font; opt in with StyleOptions.NerdIcons.
+// they only draw in a patched font; opt in by setting StyleOptions.IconStyle
+// to IconNerd.
 func NerdRepoIcons() RepoIcons {
 	icons := DefaultRepoIcons()
 	icons.Branch = "\ue725"  // git branch
@@ -256,9 +257,9 @@ type StyleOptions struct {
 	// weighted, stroke), lightest to heaviest. A missing or unusable entry
 	// falls back to the built-in ramp, or its ASCII form for an ASCII theme.
 	SparkRamps map[SparklineStyle]string
-	// IconStyle picks the glyph family for widget icons. Empty means plain,
-	// which is safe in any font; emoji and nerd need a colour emoji font or a
-	// patched font respectively. An ASCII theme overrides this with ASCII.
+	// IconStyle picks the glyph family for widget icons. Empty means emoji,
+	// which needs a color emoji font; nerd needs a patched font, and plain is
+	// safe in any font. An ASCII theme overrides this with ASCII.
 	IconStyle IconStyle
 	// RepoIcons overrides individual git widget icons. Empty fields keep the
 	// resolved default.
@@ -499,12 +500,9 @@ func buildWorkspaceStyles(t Theme) WorkspaceStyles {
 	selection := selectionBgForRatio(t.Bg, selectedBgMinContrast)
 	selectionInactive := selectionBgForRatio(t.Bg, 1.8)
 	keyBg := selectionBgForRatio(t.Bg, 2.2)
-	good := readableText(t.Unread, t.Bg, 3.0)
-	bad := readableText(t.Error, t.Bg, 3.0)
-	warning := readableText(MixColors(t.Unread, t.Error, 0.5), t.Bg, 3.0)
-	if warning == "" {
-		warning = accent
-	}
+	good := legibleText(t.Unread, t.Bg, 3.0)
+	bad := legibleText(t.Error, t.Bg, 3.0)
+	warning := legibleText(MixColors(t.Unread, t.Error, 0.5), t.Bg, 3.0)
 	muted := mutedText(t.Fg, t.Bg)
 	separator := adjustLightness(idle, dimStep)
 	toneBg := func(c lipgloss.Color) lipgloss.Color { return MixColors(t.Bg, c, 0.22) }

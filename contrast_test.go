@@ -114,6 +114,40 @@ func TestAccentReadableOnKeepsHue(t *testing.T) {
 	}
 }
 
+func TestShortHexColorsAreUnderstood(t *testing.T) {
+	if IsDark("#fff") || !IsDark("#000") {
+		t.Errorf("IsDark(#fff) = %v, IsDark(#000) = %v", IsDark("#fff"), IsDark("#000"))
+	}
+	if got, want := ContrastRatio("#1af", "#000"), ContrastRatio("#11aaff", "#000000"); got != want {
+		t.Errorf("contrast of #1af = %.2f, want that of #11aaff, %.2f", got, want)
+	}
+	// Without the "#" it is an ANSI color number, not a hex value.
+	if _, _, ok := Hue("123"); ok {
+		t.Error("ANSI color 123 was read as hex")
+	}
+}
+
+// A palette color that is too pale for the page moves in lightness; turning it
+// black would lose the meaning it carries.
+func TestStatusColorsKeepTheirHue(t *testing.T) {
+	for _, th := range BuiltinThemes {
+		ws := BuildStyles(th, StyleOptions{}).Workspace
+		for name, pair := range map[string][2]lipgloss.Color{
+			"good": {ws.MetricGood, th.Unread}, "bad": {ws.MetricBad, th.Error},
+		} {
+			if _, sat, _ := Hue(pair[1]); sat == 0 {
+				continue
+			}
+			if _, sat, _ := Hue(pair[0]); sat == 0 {
+				t.Errorf("%s: %s = %s lost the hue of %s", th.Name, name, pair[0], pair[1])
+			}
+			if got := contrastRatio(pair[0], th.Bg); got < 3 {
+				t.Errorf("%s: %s is %.2f:1 on the page, want 3", th.Name, name, got)
+			}
+		}
+	}
+}
+
 func TestMixColorsAndSurface(t *testing.T) {
 	black, white := lipgloss.Color("#000000"), lipgloss.Color("#ffffff")
 	if got := MixColors(black, white, 0); got != black {

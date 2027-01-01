@@ -708,9 +708,31 @@ func placeBoxAt(base, box string, x, y, totalWidth, totalHeight int, bg lipgloss
 		if target < 0 || target >= totalHeight {
 			continue
 		}
-		left := ansi.Cut(lines[target], 0, x)
-		right := ansi.Cut(lines[target], min(totalWidth, x+boxWidth), totalWidth)
+		left, right := cutAroundBox(lines[target], x, min(totalWidth, x+boxWidth), totalWidth, bg)
 		lines[target] = left + line + right
 	}
 	return strings.Join(lines, "\n")
+}
+
+// cutAroundBox returns the parts of a row before column start and from column
+// end to width, each exactly as wide as its span. A wide glyph that straddles a
+// cut would shift everything after it: ansi.Cut drops it on the left and keeps
+// it whole on the right. Blank cells stand in for it either way.
+func cutAroundBox(line string, start, end, width int, bg lipgloss.Color) (left, right string) {
+	pad := func(n int) string {
+		if n <= 0 {
+			return ""
+		}
+		return lipgloss.NewStyle().Background(bg).Render(strings.Repeat(" ", n))
+	}
+	left = ansi.Cut(line, 0, start)
+	left += pad(start - lipgloss.Width(left))
+	if end >= width {
+		return left, ""
+	}
+	right = ansi.Cut(line, end, width)
+	if lipgloss.Width(right) > width-end {
+		right = ansi.Cut(line, end+1, width)
+	}
+	return left, pad(width-end-lipgloss.Width(right)) + right
 }

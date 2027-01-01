@@ -306,6 +306,21 @@ func TestModalShadowRespectsReducedColorProfile(t *testing.T) {
 	}
 }
 
+// A modal edge can land in the middle of a wide glyph on either side; the row
+// must keep its width and the box its column.
+func TestOverlayEdgeOnWideGlyphKeepsColumns(t *testing.T) {
+	base := "aaa" + strings.Repeat("😀", 6)
+	for _, c := range []struct{ x, w int }{{4, 4}, {4, 5}, {3, 5}, {3, 4}} {
+		got := ansi.Strip(placeBoxAt(base, strings.Repeat("X", c.w), c.x, 0, 15, 1, "#000000"))
+		if w := lipgloss.Width(got); w != 15 {
+			t.Errorf("box at %d, %d wide: row is %d cells, want 15: %q", c.x, c.w, w, got)
+		}
+		if at := lipgloss.Width(got[:strings.Index(got, "X")]); at != c.x {
+			t.Errorf("box at %d, %d wide: drawn at column %d: %q", c.x, c.w, at, got)
+		}
+	}
+}
+
 func TestBlendShadowRectDarkensOnlyTheGivenRectangle(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)

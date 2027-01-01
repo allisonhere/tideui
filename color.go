@@ -42,8 +42,13 @@ func workspaceFocusColor(accent, bg lipgloss.Color) lipgloss.Color {
 // shadow reads as a shadow instead of an invisible near-match.
 const shadowBgMinContrast = 1.6
 
+// hexToRGB parses "#rrggbb" and the short "#rgb". The short form needs its "#",
+// since a bare "123" is an ANSI color number.
 func hexToRGB(c lipgloss.Color) (r, g, b float64, ok bool) {
 	s := strings.TrimPrefix(string(c), "#")
+	if len(s) == 3 && len(c) == 4 {
+		s = string([]byte{s[0], s[0], s[1], s[1], s[2], s[2]})
+	}
 	if len(s) != 6 {
 		return
 	}
@@ -116,6 +121,15 @@ func Legible(c, bg lipgloss.Color, minimum float64) lipgloss.Color {
 		}
 	}
 	return contrastFg(bg)
+}
+
+// legibleText is Legible for a color that must end up set: an empty one becomes
+// black or white.
+func legibleText(c, bg lipgloss.Color, minimum float64) lipgloss.Color {
+	if c == "" {
+		return contrastFg(bg)
+	}
+	return Legible(c, bg, minimum)
 }
 
 func modalSurface(t Theme) lipgloss.Color {
