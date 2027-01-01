@@ -9,8 +9,10 @@ import (
 	"strings"
 )
 
-// HelpEntry and HelpSection are application-supplied help content.
+// HelpEntry is one key or command, and what it does.
 type HelpEntry struct{ Key, Description string }
+
+// HelpSection is a category of entries in a HelpBrowser.
 type HelpSection struct {
 	Name    string
 	Entries []HelpEntry
@@ -34,12 +36,17 @@ type HelpBrowser struct {
 
 type helpSize struct{ width, height int }
 
+// NewHelpBrowser creates a browser for sections, in the order given.
 func NewHelpBrowser(sections []HelpSection) HelpBrowser {
 	in := textinput.New()
 	in.Prompt = "/ "
 	in.CharLimit = 200
 	return HelpBrowser{Sections: sections, Input: in, drawn: &helpSize{}}
 }
+
+// Filtered returns the sections that match the search, or all of them without
+// one. A section whose name matches keeps every entry; others keep only the
+// entries that match.
 func (h HelpBrowser) Filtered() []HelpSection {
 	q := strings.ToLower(strings.TrimSpace(h.Input.Value()))
 	if q == "" {
@@ -161,6 +168,8 @@ func HelpGeometry(w, h int) (width, left, right, height int) {
 	height = max(1, min(h-4, 38)-4)
 	return
 }
+
+// Overlay draws the browser as a modal for a terminal of the given size.
 func (h HelpBrowser) Overlay(r Renderer, w, height int) Overlay {
 	if h.drawn != nil {
 		*h.drawn = helpSize{w, height}

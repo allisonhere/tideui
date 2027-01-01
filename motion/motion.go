@@ -16,8 +16,14 @@ func unit(x float64) float64 {
 	if x > 1 { return 1 }
 	return x
 }
+
+// Linear moves at a constant speed.
 func Linear(x float64) float64 { return unit(x) }
+
+// EaseOut starts fast and slows into the target.
 func EaseOut(x float64) float64 { x = 1-unit(x); return 1-x*x*x }
+
+// EaseInOut starts and ends slowly.
 func EaseInOut(x float64) float64 { x=unit(x); return x*x*(3-2*x) }
 
 // Transition is an interruptible, duration-based scalar animation.
@@ -29,15 +35,24 @@ type Transition struct {
 	active bool
 }
 
+// NewTransition creates a transition at rest on initial. A nil curve is EaseOut,
+// and a duration of zero or less jumps straight to each target.
 func NewTransition(initial float64, duration time.Duration, curve Curve) *Transition {
 	if curve == nil { curve = EaseOut }
 	return &Transition{Value:initial, Target:initial, duration:duration, curve:curve}
 }
+
+// Active reports whether the transition is still moving.
 func (t *Transition) Active() bool { return t.active }
+
+// Snap jumps to value and stops there.
 func (t *Transition) Snap(value float64) {
 	t.Value, t.Target, t.from = value, value, value
 	t.elapsed, t.active = 0, false
 }
+
+// To starts moving from the current value to target. The target it already has
+// changes nothing.
 func (t *Transition) To(target float64) {
 	if target == t.Target { return }
 	if t.duration <= 0 || target == t.Value { t.Snap(target); return }
@@ -54,13 +69,19 @@ func (t *Transition) Advance(dt time.Duration) bool {
 	return true
 }
 
-// SpringOptions tune a damped harmonic oscillator in seconds.
+// SpringOptions tune a damped harmonic oscillator in seconds. Values of zero or
+// less use the defaults: stiffness 180, damping 24, mass 1, precision 0.001.
 type SpringOptions struct { Stiffness, Damping, Mass, Precision float64 }
+
+// Spring is an interruptible scalar animation that keeps its velocity when the
+// target changes.
 type Spring struct {
 	Value, Target, Velocity float64
 	options SpringOptions
 	active bool
 }
+
+// NewSpring creates a spring at rest on initial.
 func NewSpring(initial float64, o SpringOptions) *Spring {
 	if o.Stiffness <= 0 { o.Stiffness = 180 }
 	if o.Damping <= 0 { o.Damping = 24 }
@@ -68,10 +89,16 @@ func NewSpring(initial float64, o SpringOptions) *Spring {
 	if o.Precision <= 0 { o.Precision = .001 }
 	return &Spring{Value:initial,Target:initial,options:o}
 }
+
+// Active reports whether the spring is still moving.
 func (s *Spring) Active() bool { return s.active }
+
+// Snap jumps to value and stops there.
 func (s *Spring) Snap(value float64) {
 	s.Value, s.Target, s.Velocity, s.active = value, value, 0, false
 }
+
+// To starts moving toward target, keeping the current velocity.
 func (s *Spring) To(target float64) {
 	if target == s.Target { return }
 	s.Target, s.active = target, true

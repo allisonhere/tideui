@@ -7,12 +7,21 @@ From the TideUI repository root:
 
     go run ./cmd/tidemotion-lab
     go test ./motion
-    go test ./...
-    go vet ./...
 
-The lab uses TideUI's existing theme and pane renderer, plus Bubble Tea for
-input and scheduling. Keys: 1 ocean wave, 2 spring and easing, 3 particle field,
-Enter/left/right retarget, Space pause, r reduced motion, t theme, q quit.
+The lab also opens from the demo launcher, `go run ./cmd/demo`. It uses TideUI's
+existing theme and pane renderer, plus Bubble Tea for input and scheduling.
+
+| Key | Action |
+|---|---|
+| `1` to `5` | Ocean wave, spring and easing, particle field, live dashboard, FTP graph gallery |
+| `tab`, `shift+tab` | Next or previous scene |
+| `enter`, `left`, `right` | Control the scene: move the spring's target, inspect the dashboard, change the graph |
+| `p` | Change the FTP graph colors |
+| `space` | Pause |
+| `r` | Reduced motion |
+| `t` | Open the theme picker; `esc` closes it |
+| `q` | Quit, or go back to the launcher |
+
 The wave and particles animate intentionally while selected. The spring demo
 requests frames only during motion. Reduced motion snaps the interactive
 values and freezes decorative scenes. A scene stops requesting frames while
@@ -30,6 +39,11 @@ The primitives are single-owner state, intended for the host's event loop.
 Canvas is a bounded, monochrome 2x4 Braille dot buffer with ASCII fallback.
 It returns text, not terminal escape sequences. Hosts apply their own theme
 and clipping. Blend provides RGBA channel interpolation.
+
+Raster is the colored counterpart: half-block pixels, one across and two down
+per cell, with area charts, bars, glows, trails and digits. Its lines carry
+color styling from Lip Gloss, or plain characters in ASCII mode. Scene 4 uses all
+of it. Drawing with zero alpha changes nothing.
 
 ## Scope and provenance
 

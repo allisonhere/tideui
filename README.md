@@ -48,7 +48,7 @@ to the demos.
 ## Features
 
 - **Five layout modes** — `StackedRight`, `ThreeColumn`, `SidebarOnly`, `Tabbed`, and `Floating`, each with tunable ratios.
-- **Nineteen built-in palettes** (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
+- **51 built-in themes** in 23 families (Catppuccin, Nord, Dracula, Gruvbox, and more) with per-field background/foreground/accent overrides.
 - **Themed chrome** — pane headers, status bars, centered modal overlays, and a ready-made theme picker.
 - **Soft modal panels** — Tide-family modal chrome with embedded border titles, quiet hint footers, and rail-focused rows.
 - **Full-border pane focus** — every pane renders a 4-sided border colored by focus state, contrast-boosted to a 7:1 floor (square or round corners) so the focused pane is never hard to spot.
@@ -60,9 +60,12 @@ to the demos.
 - **Terminal background control** — exposes the escape sequences so the app, not the library, writes to the terminal.
 - **A workspace layer** — panes, focus traversal, zoom, peek, tab stacks, presets, undo/redo, mouse routing and versioned persistence, for an application that wants the whole shell rather than one framed view.
 - **Chrome primitives** — headers, footers, tabs, badges, key capsules, metrics, gauges, sparklines and list rows, in three densities.
-- **Semantic colour** — tones (`good`, `warning`, `danger`, `muted`, `accent`) resolved from the host's theme, plus contrast correction and hue helpers for themes an application builds itself.
+- **Semantic color** — tones (`good`, `warning`, `danger`, `muted`, `accent`) resolved from the host's theme, plus contrast correction and hue helpers for themes an application builds itself.
 - **Pictures in a pane** — half-block rendering everywhere, with a kitty/Ghostty placeholder transport behind a capability gate.
 - **Layout themes and per-pane styling** — density, gauges, sparklines and full themes per pane, with the workspace-wide chrome intact.
+- **A help browser** — searchable, with categories, for an application's keys and commands.
+- **Spinners** — 33 of them, for progress and for waiting, in the optional `spinners` package.
+- **Motion** — springs, transitions and drawing surfaces for animation, in the optional and experimental `motion` package.
 
 ## Quick start
 
@@ -124,6 +127,9 @@ layout.Mode, layout.ColumnRatios = tideui.ThreeColumn, [3]float64{2, 3, 5}
 
 In `Tabbed` mode the first `Focused` pane selects the active tab (falling back to
 pane 0). All ratio fields default to sensible values when left zero.
+
+Set `Pane.HideHeader` to leave out a pane's title row and give the row to its
+content. `Tabbed` keeps its tab bar either way.
 
 ## Theming
 
@@ -260,6 +266,30 @@ keeps its width while it moves.
 The frames are from [cli-kit](https://github.com/benjilx/cli-kit) by Ben Gordon,
 under the MIT license in `spinners/LICENSE`.
 
+## Motion
+
+The optional `motion` package has the parts for animation: `Spring` and
+`Transition` move a number toward a target, `Canvas` draws Braille dots, and
+`Raster` draws colored charts, bars and glows. It is experimental, so its API may
+change.
+
+It has no timers. Your application moves things on from its own tick message, and
+stops ticking once they settle:
+
+```go
+import "github.com/allisonhere/tideui/motion"
+
+slide := motion.NewSpring(0, motion.SpringOptions{}) // zero options use the defaults
+slide.To(1)
+
+// On each tick, with the time since the last one:
+moving := slide.Advance(elapsed)
+// Draw slide.Value, and ask for another tick only while moving is true.
+```
+
+For reduced motion, call `Snap` instead of `To`. See
+[`motion/README.md`](motion/README.md) for the rest.
+
 ## Theme picker
 
 A drop-in modal for previewing and confirming themes:
@@ -312,7 +342,31 @@ picker := tideui.NewThemePicker(tideui.ThemePickerOptions{
 ```
 
 `ThemeSwatch(theme, plain)` draws the same five-cell swatch for use elsewhere.
-The plain `Modal` keeps its flat list, and honours the search too.
+The plain `Modal` keeps its flat list, and honors the search too.
+
+## Help browser
+
+`HelpBrowser` shows an application's keys and commands by category, with a search:
+
+```go
+m.help = tideui.NewHelpBrowser([]tideui.HelpSection{
+    {Name: "Reading", Entries: []tideui.HelpEntry{
+        {Key: "j / k", Description: "Next or previous message"},
+    }},
+})
+
+// In Update, while it is open. closed is true once the user dismisses it:
+var cmd tea.Cmd
+var closed bool
+m.help, cmd, closed = m.help.Update(msg)
+
+// In View:
+overlay := m.help.Overlay(renderer, m.width, m.height)
+layout.Modal = &overlay
+```
+
+Your application decides when it opens. `/` searches; `esc` clears the search,
+then closes the browser, and `q` or `?` closes it.
 
 ## Soft panels
 
@@ -336,7 +390,7 @@ Use `RenderSoftRow` for command palettes and picker rows, and
 ## Untrusted content
 
 Pane content often comes from other people: mail, feeds, messages. Rendered
-output keeps text, colours and styles (SGR), OSC 8 hyperlinks, and the inline
+output keeps text, colors and styles (SGR), OSC 8 hyperlinks, and the inline
 kitty graphics `RenderImage` emits. Every other escape sequence and control
 character is removed, so content cannot move the cursor, clear the screen or
 write to the clipboard. Tabs become four spaces.

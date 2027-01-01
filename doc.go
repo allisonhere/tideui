@@ -7,4 +7,7 @@
 // registry, a layout tree, semantic adaptive layout, focus, arrange/resize
 // modes, tab stacks, zoom, peek, presets, history, mouse support, and
 // versioned persistence on top of the same renderer and themes.
+//
+// Two optional packages sit beside it: spinners has activity spinners for
+// Bubble Tea, and motion has experimental animation primitives.
 package tideui

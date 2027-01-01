@@ -20,8 +20,14 @@ func NewCanvas(cols, rows int) *Canvas {
 	}
 	return &Canvas{cols:cols,rows:rows,cells:make([]byte,cols*rows)}
 }
+
+// Width is the canvas width in dots, two per cell.
 func (c *Canvas) Width() int { return c.cols*2 }
+
+// Height is the canvas height in dots, four per cell.
 func (c *Canvas) Height() int { return c.rows*4 }
+
+// Clear removes every dot.
 func (c *Canvas) Clear() { clear(c.cells) }
 
 // Set clips out-of-bounds dots without affecting other cells.

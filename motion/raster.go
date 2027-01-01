@@ -17,10 +17,13 @@ type Raster struct {
 	pixels []color.NRGBA
 	background color.NRGBA
 	edges map[int]fractionalEdge
-	Dither bool
+	Dither bool // use fewer colors, with an ordered pattern to keep gradients smooth
 }
 
 type fractionalEdge struct { above, ink color.NRGBA; eighths int }
+
+// NewRaster accepts dimensions in terminal cells. Nonpositive dimensions, and
+// ones over 1000 columns or 500 rows, produce an empty raster.
 func NewRaster(cols, rows int, background color.NRGBA) *Raster {
 	if cols<1 || rows<1 || cols>1000 || rows>500 { return &Raster{} }
 	background.A=255
@@ -28,9 +31,17 @@ func NewRaster(cols, rows int, background color.NRGBA) *Raster {
 	r.Clear()
 	return r
 }
+
+// Width is the raster width in pixels, one per cell.
 func (r *Raster) Width() int {return r.cols}
+
+// Height is the raster height in pixels, two per cell.
 func (r *Raster) Height() int {return r.rows*2}
+
+// Clear fills the raster with its background.
 func (r *Raster) Clear() {for i:=range r.pixels {r.pixels[i]=r.background};clear(r.edges)}
+
+// Pixel returns the color at x, y, or the background outside the raster.
 func (r *Raster) Pixel(x,y int) color.NRGBA {
 	if x<0 || y<0 || x>=r.Width() || y>=r.Height() {return r.background}
 	return r.pixels[y*r.cols+x]
