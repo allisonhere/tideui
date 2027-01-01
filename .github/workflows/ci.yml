@@ -12,9 +12,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check-api compares with the last tag
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
       - run: go test ./...
       - run: go vet ./...
+      - run: scripts/check-api.sh
+
+  # The public applications that use TideUI must still build with it.
+  apps:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [tidemail, TideFTP, TideSMS, tide, whatthedock]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tideui
+      - uses: actions/checkout@v4
+        with:
+          repository: allisonhere/${{ matrix.app }}
+          path: app
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: tideui/scripts/check-app.sh app
